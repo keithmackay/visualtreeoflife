@@ -26,7 +26,7 @@ export function miniToLayout(point: Point, bounds: MiniBounds): Point {
 }
 
 export function viewportInLayout(transform: ZoomTransform, width: number, height: number): MiniRect {
-  return { x: -transform.x / transform.k, y: -transform.y / transform.k, width: width / transform.k, height: height / transform.k };
+  return { x: transform.x === 0 ? 0 : -transform.x / transform.k, y: transform.y === 0 ? 0 : -transform.y / transform.k, width: width / transform.k, height: height / transform.k };
 }
 
 const openNodes = (node: TreeNode): TreeNode[] => [node, ...(node.expanded ? node.children.flatMap(openNodes) : [])];
@@ -36,8 +36,11 @@ export function install(app: App): void {
   panel.className = 'minimap';
   panel.setAttribute('aria-label', 'Tree minimap');
   const canvas = document.createElement('canvas');
-  canvas.width = 200;
-  canvas.height = 140;
+  const canvasWidth = 200;
+  const canvasHeight = 140;
+  const dpr = window.devicePixelRatio || 1;
+  canvas.width = Math.round(canvasWidth * dpr);
+  canvas.height = Math.round(canvasHeight * dpr);
   const toggle = document.createElement('button');
   toggle.className = 'minimap-toggle';
   toggle.type = 'button';
@@ -47,7 +50,13 @@ export function install(app: App): void {
   if (!context) return;
   let selected: TreeNode | null = null;
   let frame = 0;
-  let cachedBounds = boundsOf([], canvas.width, canvas.height);
+  const colors = (): { line: string; fill: string; extinct: string; accent: string } => {
+    const style = getComputedStyle(app.ui.svg);
+    const token = (name: string): string => style.getPropertyValue(name).trim();
+    return { line: token('--line'), fill: token('--node-fill'), extinct: token('--extinct'), accent: token('--accent') };
+  };
+  let color = colors();
+  let cachedBounds = boundsOf([], canvasWidth, canvasHeight);
   const setCollapsed = (collapsed: boolean): void => {
     panel.classList.toggle('collapsed', collapsed);
     toggle.textContent = collapsed ? '+' : '−';
@@ -57,28 +66,22 @@ export function install(app: App): void {
   setCollapsed(false);
   const stageSize = (): { width: number; height: number } => {
     const rect = app.ui.svg.getBoundingClientRect();
-    return { width: rect.width || 1200, height: rect.height || 800 };
+    return { width: Math.max(0, rect.width), height: Math.max(0, rect.height) };
   };
-  const colors = (): { line: string; fill: string; extinct: string; accent: string } => {
-    const style = getComputedStyle(app.ui.svg);
-    const root = getComputedStyle(document.documentElement);
-    const token = (name: string): string => style.getPropertyValue(name).trim() || root.getPropertyValue(name).trim() || '#888';
-    return { line: token('--line'), fill: token('--node-fill'), extinct: token('--extinct'), accent: token('--accent') };
-  };
+  context.scale(dpr, dpr);
   const redraw = (): void => {
     frame = 0;
     if (panel.classList.contains('collapsed')) return;
     const nodes = openNodes(app.model.root).map((node) => ({ node, point: app.view.positionOf(node) })).filter((item): item is { node: TreeNode; point: Point } => !!item.point);
     const size = stageSize();
     const rect = viewportInLayout(app.view.transform, size.width, size.height);
-    cachedBounds = boundsOf(nodes.map((item) => item.point), canvas.width, canvas.height, rect);
-    const color = colors();
-    context.clearRect(0, 0, canvas.width, canvas.height);
+    cachedBounds = boundsOf(nodes.map((item) => item.point), canvasWidth, canvasHeight);
+    context.clearRect(0, 0, canvasWidth, canvasHeight);
     context.lineWidth = 1;
     context.strokeStyle = color.line;
     for (const item of nodes) {
       if (!item.node.parent || !item.node.parent.expanded) continue;
-      const parent = app.view.positionOf(item.node.parent);
+      const parent = nodes.find((candidate) => candidate.node === item.node.parent)?.point;
       if (!parent) continue;
       const a = layoutToMini(parent, cachedBounds);
       const b = layoutToMini(item.point, cachedBounds);
@@ -103,7 +106,7 @@ export function install(app: App): void {
   const schedule = (): void => { if (!frame) frame = requestAnimationFrame(redraw); };
   const pan = (event: PointerEvent): void => {
     const rect = canvas.getBoundingClientRect();
-    const point = miniToLayout({ x: (event.clientX - rect.left) * canvas.width / rect.width, y: (event.clientY - rect.top) * canvas.height / rect.height }, cachedBounds);
+    const point = miniToLayout({ x: (event.clientX - rect.left) * canvasWidth / rect.width, y: (event.clientY - rect.top) * canvasHeight / rect.height }, cachedBounds);
     app.view.panTo(point, { duration: 0 });
     schedule();
   };
@@ -114,9 +117,15 @@ export function install(app: App): void {
   canvas.addEventListener('pointercancel', release);
   toggle.addEventListener('click', () => { setCollapsed(!panel.classList.contains('collapsed')); schedule(); });
   app.bus.on('select', (node) => { selected = node; schedule(); });
-  app.bus.on('rendered', schedule);
-  app.bus.on('theme', schedule);
-  const viewport = app.ui.svg.querySelector<SVGGElement>('.viewport');
-  if (viewport) new MutationObserver(schedule).observe(viewport, { attributes: true, attributeFilter: ['transform'] });
+  const observeViewport = (): void => {
+    const viewport = app.ui.svg.querySelector<SVGGElement>('.viewport');
+    if (viewport && !viewport.hasAttribute('data-minimap-observed')) {
+      viewport.setAttribute('data-minimap-observed', '');
+      new MutationObserver(schedule).observe(viewport, { attributes: true, attributeFilter: ['transform'] });
+    }
+  };
+  app.bus.on('rendered', () => { observeViewport(); schedule(); });
+  app.bus.on('theme', () => { color = colors(); schedule(); });
+  observeViewport();
   schedule();
 }

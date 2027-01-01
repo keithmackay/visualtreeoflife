@@ -30,6 +30,13 @@ describe('minimap geometry', () => {
     expect(layoutToMini({ x: 400, y: 250 }, bounds).x).toBeLessThanOrEqual(200);
   });
 
+  it('round-trips points and accepts a zero-size stage', () => {
+    const bounds = boundsOf([{ x: -4, y: 8 }, { x: 20, y: 30 }], 200, 140);
+    const point = { x: 7, y: 19 };
+    expect(miniToLayout(layoutToMini(point, bounds), bounds)).toEqual(point);
+    expect(viewportInLayout(zoomIdentity, 0, 0)).toEqual({ x: 0, y: 0, width: 0, height: 0 });
+  });
+
   it('converts the screen viewport back to layout coordinates', () => {
     expect(viewportInLayout(zoomIdentity.translate(40, 30).scale(2), 200, 140)).toEqual({
       x: -20,
