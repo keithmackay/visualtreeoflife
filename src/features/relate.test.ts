@@ -192,6 +192,46 @@ describe('relate feature', () => {
     expect(location.hash).toBe('');
   });
 
+  it("keeps the tree's #t=<id> beside the pair, and on Clear", async () => {
+    const app = await start('#t=chicken');
+    history.replaceState(null, '', '#relate=whale,hippo&t=chicken');
+    window.dispatchEvent(new HashChangeEvent('hashchange'));
+    await flush();
+    expect(app.ui.side.querySelector('.relate-card')).not.toBeNull();
+    expect(location.hash).toBe('#relate=whale,hippo&t=chicken');
+    [...app.ui.side.querySelectorAll('.relate-card button')].find((b) => b.textContent === 'Clear')!.dispatchEvent(
+      new MouseEvent('click'),
+    );
+    expect(location.hash).toBe('#t=chicken');
+  });
+
+  it('keeps the pair when the tree writes its own #t=<id> on selection', async () => {
+    const app = await start('#relate=whale,hippo');
+    // What app.select does in main.ts: emit, then replace the hash with the taxon alone.
+    app.bus.emit('select', app.model.get('whale')!);
+    history.replaceState(null, '', '#t=whale');
+    await flush();
+    expect(location.hash).toBe('#relate=whale,hippo&t=whale');
+  });
+
+  it('clears the relationship when the hash no longer holds a pair, leaving the hash alone', async () => {
+    const app = await start('#relate=whale,hippo');
+    history.replaceState(null, '', '#t=chicken');
+    window.dispatchEvent(new HashChangeEvent('hashchange'));
+    await flush();
+    expect(app.ui.side.querySelector('.relate-card')).toBeNull();
+    expect(app.svg.querySelectorAll('.layer-relate path')).toHaveLength(0);
+    expect(app.svg.querySelector('.relate-on-path')).toBeNull();
+    expect(location.hash).toBe('#t=chicken');
+  });
+
+  it('opens a shared link with both a pair and a selected taxon', async () => {
+    const app = await start('#relate=whale,hippo&t=chicken');
+    expect(app.ui.side.querySelector('.relate-card')).not.toBeNull();
+    expect(app.view.positionOf(app.model.get('chicken')!)).toBeDefined();
+    expect(location.hash).toBe('#relate=whale,hippo&t=chicken');
+  });
+
   it('plays a pair typed into the address bar later', async () => {
     const app = await start('#');
     history.replaceState(null, '', '#relate=whale,whale');

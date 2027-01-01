@@ -8,7 +8,7 @@ import './relate.css';
 import { relate, routeOf, type Relation } from './relate/ancestry';
 import { namesFor, renderCard } from './relate/card';
 import { bounds, edgesOf, routeLengths, routePath, travelDuration } from './relate/geometry';
-import { formatRelateHash, parseRelateHash } from './relate/hash';
+import { formatHash, parseHash } from './relate/hash';
 import { createPicker } from './relate/picker';
 import { pauseLabel } from './relate/story';
 
@@ -150,6 +150,8 @@ export function install(app: App): void {
   bus.on('select', (node) => {
     selected = node && node !== model.root ? node : null;
     for (const picker of pickers) picker.setSelectable(selected?.taxon ?? null);
+    // app.select writes `#t=<id>` (or `#`) over the whole hash just after this event; put the pair back beside it.
+    if (journey) queueMicrotask(() => journey && writeHash([journey.relation.a.id, journey.relation.b.id]));
   });
 
   const skipButton = document.createElement('button');
@@ -291,6 +293,13 @@ export function install(app: App): void {
     view.fit();
   }
 
+  /** Sets the pair in the hash (null removes it), keeping the tree's own `t=<id>`. */
+  function writeHash(pair: [string, string] | null): void {
+    const hash = formatHash({ pair, taxon: parseHash(location.hash).taxon });
+    if (hash === location.hash) return;
+    history.replaceState(null, '', hash || location.pathname + location.search);
+  }
+
   function clear(): void {
     generation++;
     clearDrawing();
@@ -298,7 +307,7 @@ export function install(app: App): void {
     markNodes();
     card?.remove();
     card = null;
-    if (parseRelateHash(location.hash)) history.replaceState(null, '', location.pathname + location.search);
+    if (parseHash(location.hash).pair) writeHash(null);
   }
 
   async function play(idA: string, idB: string): Promise<void> {
@@ -326,7 +335,7 @@ export function install(app: App): void {
       };
       const current = journey;
       void namesFor(relation).then(({ names }) => (current.label = pauseLabel(relation, names.common)));
-      history.replaceState(null, '', formatRelateHash(idA, idB));
+      writeHash([idA, idB]);
       card?.remove();
       card = null;
       view.render();
@@ -434,17 +443,36 @@ export function install(app: App): void {
     }
   }
 
+  /** Brings back the taxon a shared link had selected, without moving the camera off the route. */
+  async function restoreSelection(id: string): Promise<void> {
+    try {
+      const node = await model.revealLineage(await app.source.lineage(id));
+      view.render();
+      bus.emit('select', node);
+    } catch {
+      // A stale taxon in a shared link is not worth an error over the relationship.
+    }
+  }
+
   // Share by URL: play a pair from the address when the tree first appears, and whenever it changes.
+  // main.ts only reads a hash that is `#t=<id>` alone, so a link with a pair and a taxon is ours to open.
   let booted = false;
   bus.on('rendered', () => {
     if (booted) return;
     booted = true;
-    const pair = parseRelateHash(location.hash);
-    if (pair) void play(...pair);
+    const { pair, taxon } = parseHash(location.hash);
+    if (!pair) return;
+    void play(...pair).then(() => {
+      if (taxon !== null && journey) return restoreSelection(taxon);
+    });
   });
   window.addEventListener('hashchange', () => {
-    const pair = parseRelateHash(location.hash);
-    if (!pair) return;
+    const { pair } = parseHash(location.hash);
+    if (!pair) {
+      // The address moved on (to a taxon, or to nothing): the relationship goes, the new hash stays.
+      if (journey || card) clear();
+      return;
+    }
     const shown = journey && [journey.relation.a.id, journey.relation.b.id];
     if (shown && shown[0] === pair[0] && shown[1] === pair[1]) return;
     void play(...pair);
