@@ -1,0 +1,2 @@
+.shortcuts { color: var(--ink); background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); max-width: min(420px, 90vw); }
+.shortcuts::backdrop { background: rgb(0 0 0 / 35%); }
