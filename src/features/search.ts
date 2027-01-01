@@ -134,6 +134,7 @@ export function install(app: App): void {
 
   input.addEventListener('input', () => {
     clearTimeout(timer);
+    ticket++; // any answer still in flight is now stale, even before the new search starts
     const query = input.value.trim();
     if (!query) {
       ticket++;

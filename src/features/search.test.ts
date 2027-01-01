@@ -126,6 +126,20 @@ describe('search feature', () => {
     expect(s.options()[0]?.querySelector('i')).toBeNull();
   });
 
+  it('ignores an old answer that arrives during the newer query debounce window', async () => {
+    const s = setup();
+    s.type('oak');
+    await vi.advanceTimersByTimeAsync(200);
+    const old = [...s.pending];
+    s.pending.length = 0;
+    s.type('oaks');
+    await vi.advanceTimersByTimeAsync(50); // the new search has not started yet
+    for (const p of old) p.resolve({ result: [hit('1', 'Stale name')] });
+    await flush();
+    expect(s.listbox().textContent).not.toContain('Stale');
+    expect(s.options()).toHaveLength(0);
+  });
+
   it('ignores an answer that arrives after a newer search', async () => {
     const s = setup();
     s.type('oak');
