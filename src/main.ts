@@ -103,7 +103,7 @@ zoomButton('Fit', 'Fit the open tree in view', () => view.fit());
 toolbar.append(zoomControls, themePicker(bus));
 
 // Every module in src/features with an `install` export is a feature; adding a file adds the feature.
-const features = import.meta.glob<Feature>('./features/*.ts', { eager: true });
+const features = import.meta.glob<Feature>(['./features/*.ts', '!./features/*.test.ts'], { eager: true });
 for (const [path, feature] of Object.entries(features)) {
   if (path.includes('.test.')) continue;
   try {

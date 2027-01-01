@@ -1,16 +1,575 @@
-/* Clean modern science: white space, one accent, quiet type. Starter palette; the full skin builds on it. */
+@import url('https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=Instrument+Sans:ital,wght@0,400..700;1,400..700&display=swap');
+
+/*
+ * Clean modern science: the look of a current scientific data product. White space, a precise grid,
+ * one accent (cobalt) on a cool neutral scale, a grotesque for the interface and a fine monospace
+ * with tabular figures for counts. Hairline links, crisp nodes; the accent marks only what the
+ * reader is looking at (selection, the lineage traced back to the root, focus, actions).
+ * Generic rules for controls use :where() so any feature's own rules win over them.
+ */
 :root[data-theme='modern'] {
-  --bg: #fbfcfd;
-  --surface: #ffffff;
-  --ink: #14202b;
-  --ink-muted: #627384;
-  --line: #c3ced8;
-  --accent: #0b7285;
-  --node-fill: #ffffff;
-  --node-stroke: #0b7285;
-  --extinct: #9aa5b1;
-  --threatened: #d9480f;
-  --font-display: 'Avenir Next', 'Segoe UI', system-ui, -apple-system, sans-serif;
-  --font-body: 'Avenir Next', 'Segoe UI', system-ui, -apple-system, sans-serif;
-  --radius: 8px;
+  --bg: #f6f7f9;
+  --surface: #fdfdfe;
+  --ink: #10161d;
+  --ink-muted: #515c68;
+  --line: #c5ccd4;
+  --accent: #1f49c7;
+  --node-fill: #fdfdfe;
+  --node-stroke: #1f49c7;
+  --extinct: #66707b;
+  --threatened: #b8360a;
+  --font-display: 'Instrument Sans', 'Avenir Next', 'Segoe UI', system-ui, -apple-system, sans-serif;
+  --font-body: 'Instrument Sans', 'Avenir Next', 'Segoe UI', system-ui, -apple-system, sans-serif;
+  --radius: 4px;
+  --font-mono: 'IBM Plex Mono', ui-monospace, 'SF Mono', Menlo, Consolas, monospace;
+  --modern-ease: cubic-bezier(0.22, 1, 0.36, 1);
+  --modern-elevation:
+    0 1px 2px color-mix(in srgb, var(--ink) 5%, transparent),
+    0 12px 32px -12px color-mix(in srgb, var(--ink) 16%, transparent);
+  color-scheme: light;
+}
+
+:root[data-theme='modern'] body {
+  font-size: 14px;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  text-rendering: optimizeLegibility;
+}
+
+:root[data-theme='modern'] ::selection {
+  background: color-mix(in srgb, var(--accent) 22%, transparent);
+}
+
+/* Toolbar: a single hairline-ruled bar; controls sit on a 32px line. */
+:root[data-theme='modern'] .toolbar {
+  gap: 10px;
+  padding: 10px 20px;
+  background: var(--surface);
+  border-bottom: 1px solid var(--line);
+}
+
+:root[data-theme='modern'] .brand {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 10px;
+  font-size: 16px;
+  font-weight: 650;
+  letter-spacing: -0.01em;
+}
+
+/* Where every name comes from, as a data product credits its source. */
+:root[data-theme='modern'] .brand::after {
+  content: 'Catalogue of Life';
+  padding-left: 10px;
+  border-left: 1px solid var(--line);
+  color: var(--ink-muted);
+  font-family: var(--font-mono);
+  font-size: 11px;
+  font-weight: 400;
+  letter-spacing: 0.02em;
+}
+
+:root[data-theme='modern'] .toolbar button,
+:root[data-theme='modern'] .toolbar select,
+:root[data-theme='modern'] .toolbar input {
+  min-height: 32px;
+  padding: 5px 11px;
+  background-color: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  color: var(--ink);
+}
+
+:root[data-theme='modern'] .toolbar button:hover {
+  border-color: var(--ink-muted);
+  color: var(--ink);
+}
+
+:root[data-theme='modern'] .theme-picker {
+  gap: 8px;
+  font-family: var(--font-mono);
+  font-size: 11px;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+:root[data-theme='modern'] .theme-picker select {
+  font-family: var(--font-body);
+  font-size: 14px;
+  letter-spacing: 0;
+  text-transform: none;
+}
+
+/* Zoom: one segmented control rather than three loose buttons. */
+:root[data-theme='modern'] .zoom-controls {
+  gap: 0;
+}
+
+:root[data-theme='modern'] .zoom-controls button {
+  min-width: 34px;
+  border-radius: 0;
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+}
+
+:root[data-theme='modern'] .zoom-controls button + button {
+  margin-left: -1px;
+}
+
+:root[data-theme='modern'] .zoom-controls button:first-child {
+  border-radius: var(--radius) 0 0 var(--radius);
+}
+
+:root[data-theme='modern'] .zoom-controls button:last-child {
+  border-radius: 0 var(--radius) var(--radius) 0;
+}
+
+:root[data-theme='modern'] .zoom-controls button:hover {
+  position: relative;
+}
+
+/* Controls anywhere (search, panels, legends): zero specificity, so a feature can restyle its own. */
+:where(:root[data-theme='modern']) :where(button, select, textarea, input:not([type='checkbox'], [type='radio'], [type='range'], [type='color'])) {
+  min-height: 32px;
+  padding: 5px 11px;
+  background-color: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  color: var(--ink);
+  transition:
+    border-color 0.12s var(--modern-ease),
+    background-color 0.12s var(--modern-ease),
+    box-shadow 0.12s var(--modern-ease);
+}
+
+:where(:root[data-theme='modern']) :where(button) {
+  cursor: pointer;
+  font-weight: 500;
+}
+
+:where(:root[data-theme='modern']) :where(button:hover) {
+  border-color: var(--ink-muted);
+}
+
+:where(:root[data-theme='modern']) :where(button:active) {
+  background-color: color-mix(in srgb, var(--accent) 8%, var(--surface));
+}
+
+:where(:root[data-theme='modern']) :where(button:disabled, select:disabled, input:disabled) {
+  cursor: not-allowed;
+  opacity: 0.55;
+}
+
+/* The pressed state of a toggle is information; it takes the accent. */
+:where(:root[data-theme='modern']) :where(button[aria-pressed='true'], button[aria-selected='true']) {
+  background-color: color-mix(in srgb, var(--accent) 10%, var(--surface));
+  border-color: var(--accent);
+  color: var(--accent);
+}
+
+:where(:root[data-theme='modern']) :where(input::placeholder, textarea::placeholder) {
+  color: var(--ink-muted);
+  opacity: 1;
+}
+
+:where(:root[data-theme='modern']) :where(input[type='checkbox'], input[type='radio'], input[type='range']) {
+  accent-color: var(--accent);
+}
+
+/* A caret drawn from the tokens, so it recolours with the skin and the dark variant. */
+:root[data-theme='modern'] select {
+  appearance: none;
+  padding-right: 30px;
+  background-image:
+    linear-gradient(45deg, transparent 50%, var(--ink-muted) 50%),
+    linear-gradient(135deg, var(--ink-muted) 50%, transparent 50%);
+  background-position:
+    calc(100% - 16px) 55%,
+    calc(100% - 11px) 55%;
+  background-size: 5px 5px;
+  background-repeat: no-repeat;
+  cursor: pointer;
+}
+
+:root[data-theme='modern'] :is(input, select, textarea):focus-visible {
+  outline: none;
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 22%, transparent);
+}
+
+:root[data-theme='modern'] button:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+/* Stage: a faint dot grid on the row pitch, the plotting area of the figure. */
+:root[data-theme='modern'] .stage {
+  background-color: var(--bg);
+  background-image: radial-gradient(
+    circle at 1px 1px,
+    color-mix(in srgb, var(--line) 75%, transparent) 0.9px,
+    transparent 1.2px
+  );
+  background-size: 26px 26px;
+}
+
+/* Tree: hairline links that stay one pixel at any zoom. */
+:root[data-theme='modern'] .link {
+  stroke: var(--line);
+  stroke-width: 1px;
+  stroke-linecap: round;
+  vector-effect: non-scaling-stroke;
+  shape-rendering: geometricPrecision;
+  transition:
+    stroke 0.18s var(--modern-ease),
+    stroke-width 0.18s var(--modern-ease);
+}
+
+/* Extinct lineages are dotted, not just grey. */
+:root[data-theme='modern'] .link.extinct {
+  stroke: var(--extinct);
+  stroke-dasharray: 0.5 3.5;
+  stroke-width: 1.25px;
+}
+
+:root[data-theme='modern'] .link.more {
+  stroke: var(--extinct);
+  stroke-dasharray: 3 3;
+}
+
+/* The path from the root to what is under the pointer, then to what is selected. */
+:root[data-theme='modern'] .link.modern-trace {
+  stroke: var(--ink-muted);
+}
+
+:root[data-theme='modern'] .link.modern-lineage {
+  stroke: var(--accent);
+  stroke-width: 1.6px;
+}
+
+:root[data-theme='modern'] .node .dot {
+  stroke-width: 1.25px;
+  shape-rendering: geometricPrecision;
+  transition:
+    fill 0.18s var(--modern-ease),
+    stroke-width 0.18s var(--modern-ease);
+}
+
+:root[data-theme='modern'] .node .halo {
+  transition:
+    opacity 0.14s var(--modern-ease),
+    fill-opacity 0.14s var(--modern-ease);
+}
+
+:root[data-theme='modern'] .node:hover .halo {
+  opacity: 0.12;
+}
+
+:root[data-theme='modern'] .node.selected .halo {
+  opacity: 0.16;
+}
+
+:root[data-theme='modern'] .node.selected .dot {
+  stroke-width: 2px;
+}
+
+/* Keyboard focus: a crisp ring instead of a tint, so it never reads as selection. */
+:root[data-theme='modern'] .node:focus-visible .halo {
+  opacity: 1;
+  fill-opacity: 0;
+  stroke: var(--accent);
+  stroke-width: 1.5px;
+}
+
+:root[data-theme='modern'] .node text {
+  font-family: var(--font-body);
+  font-size: 13px;
+  font-weight: 450;
+  stroke: var(--bg);
+  stroke-width: 4px;
+  stroke-linejoin: round;
+  transition: fill 0.14s var(--modern-ease);
+}
+
+/* Weight follows rank: the major divisions read first. */
+:root[data-theme='modern']
+  .node:is(.rank-domain, .rank-superkingdom, .rank-kingdom, .rank-subkingdom, .rank-phylum, .rank-class)
+  .name {
+  font-weight: 600;
+}
+
+:root[data-theme='modern'] .node:is(.rank-order, .rank-family) .name {
+  font-weight: 520;
+}
+
+:root[data-theme='modern'] .node.selected .name {
+  fill: var(--accent);
+  font-weight: 600;
+}
+
+:root[data-theme='modern'] .node .count {
+  fill: var(--ink-muted);
+  font-family: var(--font-mono);
+  font-size: 10.5px;
+  font-weight: 400;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.01em;
+}
+
+:root[data-theme='modern'] .node.extinct .dot {
+  stroke: var(--extinct);
+  stroke-dasharray: 1.5 1.5;
+}
+
+:root[data-theme='modern'] .node.extinct text,
+:root[data-theme='modern'] .node.extinct.selected .name {
+  fill: var(--extinct);
+}
+
+/* The "n more" stub is an action: accent, monospaced count, underlined on hover. */
+:root[data-theme='modern'] .node.more .dot {
+  fill: var(--bg);
+  stroke: var(--accent);
+  stroke-dasharray: 1.5 1.5;
+}
+
+:root[data-theme='modern'] .node.more text {
+  fill: var(--accent);
+  font-family: var(--font-mono);
+  font-size: 11px;
+  font-style: normal;
+}
+
+:root[data-theme='modern'] .node.more:hover text {
+  text-decoration: underline;
+}
+
+/* Loading: the dot's outline runs round, like a progress ring. */
+:root[data-theme='modern'] .node.loading .dot {
+  stroke-dasharray: 2 2;
+  animation: modern-loading 0.9s linear infinite;
+}
+
+@keyframes modern-loading {
+  to {
+    stroke-dashoffset: -8;
+  }
+}
+
+/* Side column: one raised sheet, sections divided by hairlines. */
+:root[data-theme='modern'] .side {
+  position: relative;
+  z-index: 1;
+  gap: 0;
+  padding: 24px 22px 32px;
+  background: var(--surface);
+  border-left: 1px solid var(--line);
+  box-shadow: var(--modern-elevation);
+  font-variant-numeric: tabular-nums;
+  scrollbar-width: thin;
+  scrollbar-color: var(--line) transparent;
+}
+
+:root[data-theme='modern'] .side > * + * {
+  margin-top: 22px;
+  padding-top: 20px;
+  border-top: 1px solid var(--line);
+}
+
+:where(:root[data-theme='modern']) .side :where(h2, h3, h4) {
+  font-family: var(--font-display);
+  margin: 0 0 8px;
+}
+
+:where(:root[data-theme='modern']) .side :where(h3, h4) {
+  color: var(--ink-muted);
+  font-family: var(--font-mono);
+  font-size: 11px;
+  font-weight: 500;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+:where(:root[data-theme='modern']) .side :where(a) {
+  color: var(--accent);
+  text-decoration-thickness: 1px;
+  text-underline-offset: 2px;
+}
+
+:where(:root[data-theme='modern']) .side :where(table) {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 13px;
+}
+
+:where(:root[data-theme='modern']) .side :where(th, td) {
+  padding: 4px 0;
+  border-bottom: 1px solid var(--line);
+  text-align: left;
+}
+
+:root[data-theme='modern'] .info .rank {
+  font-family: var(--font-mono);
+  font-size: 11px;
+  letter-spacing: 0.08em;
+}
+
+:root[data-theme='modern'] .info h2 {
+  margin: 4px 0 0;
+  font-size: 26px;
+  font-weight: 600;
+  letter-spacing: -0.02em;
+  line-height: 1.15;
+}
+
+:root[data-theme='modern'] .info h2.binomial {
+  font-weight: 500;
+}
+
+:root[data-theme='modern'] .info .common {
+  margin-top: 4px;
+  font-size: 15px;
+}
+
+:root[data-theme='modern'] .info .facts {
+  gap: 6px;
+  margin: 14px 0;
+}
+
+:root[data-theme='modern'] .info .facts li {
+  padding: 3px 8px;
+  background: var(--bg);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  font-family: var(--font-mono);
+  font-size: 11px;
+}
+
+:root[data-theme='modern'] .info .facts .status-extinct {
+  border-style: dashed;
+  border-color: var(--extinct);
+  color: var(--extinct);
+}
+
+:root[data-theme='modern'] .info img {
+  margin: 16px 0;
+  border: 0;
+  border-radius: var(--radius);
+  box-shadow: 0 0 0 1px color-mix(in srgb, var(--ink) 8%, transparent);
+  animation: modern-fade 0.3s var(--modern-ease);
+}
+
+:root[data-theme='modern'] .info .summary {
+  margin: 0;
+  font-size: 14px;
+  line-height: 1.6;
+}
+
+:root[data-theme='modern'] .info .lineage {
+  gap: 4px 6px;
+  margin-top: 16px;
+  font-size: 12px;
+}
+
+:root[data-theme='modern'] .info .lineage li:not(:last-child)::after {
+  content: '/';
+  margin-left: 6px;
+  color: var(--line);
+}
+
+:root[data-theme='modern'] .info .lineage li:last-child {
+  font-weight: 600;
+}
+
+:root[data-theme='modern'] .info .lineage button {
+  min-height: 0;
+  font-weight: 400;
+  text-underline-offset: 2px;
+}
+
+:root[data-theme='modern'] .info .lineage button:hover,
+:root[data-theme='modern'] .info a:hover {
+  text-decoration: underline;
+  text-decoration-thickness: 1px;
+}
+
+:root[data-theme='modern'] .info a {
+  text-underline-offset: 2px;
+}
+
+:root[data-theme='modern'] .notice {
+  border-color: var(--threatened);
+  box-shadow: var(--modern-elevation);
+  animation: modern-rise 0.24s var(--modern-ease);
+}
+
+@keyframes modern-fade {
+  from {
+    opacity: 0;
+  }
+}
+
+@keyframes modern-rise {
+  from {
+    opacity: 0;
+    translate: 0 6px;
+  }
+}
+
+@media (max-width: 760px) {
+  :root[data-theme='modern'] .brand::after {
+    display: none;
+  }
+
+  :root[data-theme='modern'] .side {
+    border-left: 0;
+    padding: 18px 16px 24px;
+  }
+}
+
+/* With motion off the loading ring stands still; a heavier outline still shows the wait. */
+@media (prefers-reduced-motion: reduce) {
+  :root[data-theme='modern'] .node.loading .dot {
+    animation: none;
+    stroke-width: 3px;
+    stroke-opacity: 0.55;
+  }
+
+  :root[data-theme='modern'] .link,
+  :root[data-theme='modern'] .node .halo,
+  :root[data-theme='modern'] .node .dot,
+  :root[data-theme='modern'] .node text {
+    transition: none;
+  }
+}
+
+/* Dark variant, same skin: the figure inverted onto a blue-black ground. */
+@media (prefers-color-scheme: dark) {
+  :root[data-theme='modern'] {
+    --bg: #0d1116;
+    --surface: #141a21;
+    --ink: #e6eaef;
+    --ink-muted: #9aa5b1;
+    --line: #36414d;
+    --accent: #86a6ff;
+    --node-fill: #0d1116;
+    --node-stroke: #86a6ff;
+    --extinct: #8d97a2;
+    --threatened: #ff8b5e;
+    --font-display: 'Instrument Sans', 'Avenir Next', 'Segoe UI', system-ui, -apple-system, sans-serif;
+    --font-body: 'Instrument Sans', 'Avenir Next', 'Segoe UI', system-ui, -apple-system, sans-serif;
+    --radius: 4px;
+    --modern-elevation:
+      0 0 0 1px color-mix(in srgb, var(--ink) 4%, transparent),
+      0 16px 40px -12px color-mix(in srgb, var(--bg) 80%, transparent);
+    color-scheme: dark;
+  }
+
+  :root[data-theme='modern'] .stage {
+    background-image: radial-gradient(
+      circle at 1px 1px,
+      color-mix(in srgb, var(--line) 60%, transparent) 0.9px,
+      transparent 1.2px
+    );
+  }
 }
