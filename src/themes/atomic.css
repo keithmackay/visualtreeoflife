@@ -79,7 +79,8 @@
   mask: var(--atomic-grain);
 }
 
-:root[data-theme='atomic'] .brand {
+/* The app's title: a Googie sign with a spinning starburst. */
+:root[data-theme='atomic'] .toolbar h1 {
   display: inline-flex;
   align-items: center;
   gap: 10px;
@@ -91,7 +92,7 @@
   color: var(--ink);
 }
 
-:root[data-theme='atomic'] .brand::before {
+:root[data-theme='atomic'] .toolbar h1::before {
   content: '';
   flex: none;
   width: 28px;
@@ -102,7 +103,7 @@
   animation: atomic-twirl 24s linear infinite;
 }
 
-:root[data-theme='atomic'] .theme-picker {
+:root[data-theme='atomic'] .toolbar label {
   font-weight: 600;
   font-size: 12px;
   letter-spacing: 0.12em;
@@ -111,15 +112,22 @@
 }
 
 /*
- * Controls, wherever a feature puts them. The first rule is as weak as a bare element selector; the second matches
- * base.css's `.toolbar button`, so any feature's own rules still win over both.
+ * Controls, wherever a feature puts them: appliance push-buttons, keyed selects and porthole text fields.
+ * Each rule is as weak as a bare element selector, so a feature's own rules still win. The `.toolbar` twin in each
+ * list only ties with base.css's `.toolbar button` so the look reaches the toolbar too.
  */
-:where(:root[data-theme='atomic']) :is(button, select, input, textarea) {
+:where(:root[data-theme='atomic']) button,
+:where(:root[data-theme='atomic']) select,
+:where(:root[data-theme='atomic']) input,
+:where(:root[data-theme='atomic']) textarea {
   font-family: var(--font-body);
   accent-color: var(--accent);
 }
 
-:where(:root[data-theme='atomic']) :is(.toolbar, .side, .overlay) :is(button, select) {
+:where(:root[data-theme='atomic']) button,
+:where(:root[data-theme='atomic']) select,
+:where(:root[data-theme='atomic']) .toolbar button,
+:where(:root[data-theme='atomic']) .toolbar select {
   min-height: 34px;
   padding: 5px 14px;
   border: 2px solid var(--ink);
@@ -141,14 +149,15 @@
     background-color 0.2s;
 }
 
-:where(:root[data-theme='atomic']) :is(.toolbar, .side, .overlay) button {
+:where(:root[data-theme='atomic']) button {
   cursor: pointer;
   font-size: 13px;
   letter-spacing: 0.08em;
   text-transform: uppercase;
 }
 
-:root[data-theme='atomic'] :is(.toolbar, .side, .overlay) :is(button, select):hover {
+:where(:root[data-theme='atomic']) :is(button, select):hover,
+:where(:root[data-theme='atomic']) .toolbar button:hover {
   border-color: var(--ink);
   color: var(--ink);
   background: var(--atomic-mustard);
@@ -158,19 +167,19 @@
     inset 0 -3px 0 color-mix(in srgb, var(--atomic-tangerine) 45%, transparent);
 }
 
-:root[data-theme='atomic'] :is(.toolbar, .side, .overlay) button:active {
+:where(:root[data-theme='atomic']) button:active {
   transform: translateY(3px);
   box-shadow:
     0 0 0 var(--ink),
     inset 0 2px 0 color-mix(in srgb, var(--ink) 18%, transparent);
 }
 
-:root[data-theme='atomic'] :is(.toolbar, .side, .overlay) button:is([aria-pressed='true'], [aria-expanded='true']) {
+:where(:root[data-theme='atomic']) button:is([aria-pressed='true'], [aria-expanded='true']) {
   background: var(--atomic-tangerine);
   color: var(--ink);
 }
 
-:root[data-theme='atomic'] :is(.toolbar, .side, .overlay) button:disabled {
+:where(:root[data-theme='atomic']) button:disabled {
   cursor: default;
   opacity: 0.55;
   transform: none;
@@ -178,7 +187,7 @@
 }
 
 /* A select is the same key with a teal arrow drawn from two gradients. */
-:where(:root[data-theme='atomic']) :is(.toolbar, .side, .overlay) select {
+:where(:root[data-theme='atomic']) select {
   appearance: none;
   padding-right: 32px;
   background-image:
@@ -197,7 +206,7 @@
   cursor: pointer;
 }
 
-:root[data-theme='atomic'] :is(.toolbar, .side, .overlay) select:hover {
+:where(:root[data-theme='atomic']) select:hover {
   background-image:
     linear-gradient(45deg, transparent 50%, var(--ink) 50%),
     linear-gradient(-45deg, transparent 50%, var(--ink) 50%);
@@ -209,7 +218,8 @@
 }
 
 /* Text fields: a recessed porthole in the enamel. */
-:where(:root[data-theme='atomic']) :is(.toolbar, .side, .overlay) :is(input:not([type='checkbox'], [type='radio'], [type='range']), textarea) {
+:where(:root[data-theme='atomic']) input:not([type='checkbox'], [type='radio'], [type='range']),
+:where(:root[data-theme='atomic']) textarea {
   min-height: 34px;
   padding: 5px 16px;
   border: 2px solid var(--line);
@@ -220,6 +230,10 @@
   transition: border-color 0.2s;
 }
 
+:where(:root[data-theme='atomic']) textarea {
+  border-radius: var(--radius);
+}
+
 :root[data-theme='atomic'] :is(input, textarea)::placeholder {
   color: var(--ink-muted);
   opacity: 1;
@@ -227,6 +241,29 @@
 
 :root[data-theme='atomic'] :is(input, textarea):focus {
   border-color: var(--accent);
+}
+
+/* In a panel, a button inside running text or a list item reads as a link, not a key (a line of descent, say). */
+:where(:root[data-theme='atomic'] .side :is(p, li)) > button,
+:where(:root[data-theme='atomic'] .side :is(p, li)) > button:hover,
+:where(:root[data-theme='atomic'] .side :is(p, li)) > button:active {
+  min-height: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: none;
+  box-shadow: none;
+  transform: none;
+  color: var(--accent);
+  font-size: inherit;
+  font-weight: 500;
+  letter-spacing: 0;
+  text-transform: none;
+}
+
+:where(:root[data-theme='atomic'] .side :is(p, li)) > button:hover {
+  text-decoration: underline 2px var(--atomic-mustard);
+  text-underline-offset: 3px;
 }
 
 /* Focus: a tangerine ring with a mustard halo, like a lit dial. */
@@ -507,61 +544,23 @@
   border-radius: 22px / 18px;
 }
 
-:root[data-theme='atomic'] .info .rank {
-  display: inline-block;
-  margin-bottom: 6px;
-  padding: 1px 10px;
-  border-radius: 999px;
-  background: var(--line);
-  color: var(--surface);
-  font-weight: 600;
-  letter-spacing: 0.14em;
-}
-
-:root[data-theme='atomic'] .info .facts li {
-  border: 2px solid var(--line);
-  background: var(--surface);
-  font-weight: 500;
-}
-
-:root[data-theme='atomic'] .info .facts .status-extinct {
-  border-style: dashed;
-  border-color: var(--extinct);
-}
-
-/* The lineage is a line of text links, not keys. */
-:root[data-theme='atomic'] .info .lineage button,
-:root[data-theme='atomic'] .info .lineage button:is(:hover, :active) {
-  min-height: 0;
-  padding: 0;
-  border: 0;
-  background: none;
-  box-shadow: none;
-  transform: none;
-  color: var(--accent);
-  font-size: inherit;
-  font-weight: 500;
-  letter-spacing: 0;
-  text-transform: none;
-}
-
-:root[data-theme='atomic'] .info .lineage button:hover {
-  text-decoration: underline 2px var(--atomic-mustard);
-  text-underline-offset: 3px;
-}
-
-:root[data-theme='atomic'] .info .lineage li:not(:last-child)::after {
-  content: '✦';
-  font-size: 9px;
+/* Bulleted lists in a panel get starburst bullets; lists that drop their bullets keep them dropped. */
+:root[data-theme='atomic'] .side li::marker {
+  content: '✦  ';
   color: var(--atomic-tangerine);
 }
 
-:root[data-theme='atomic'] .notice {
+/* Alerts and status messages floating over the tree: a pill-shaped placard. */
+:where(:root[data-theme='atomic']) .overlay :is([role='alert'], [role='status']) {
   border: 3px solid var(--threatened);
   border-radius: 999px;
   padding: 10px 20px;
   box-shadow: 5px 5px 0 var(--atomic-mustard);
   font-weight: 500;
+}
+
+:where(:root[data-theme='atomic']) .overlay [role='status'] {
+  border-color: var(--line);
 }
 
 @media (max-width: 760px) {
@@ -614,7 +613,7 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  :root[data-theme='atomic'] .brand::before,
+  :root[data-theme='atomic'] .toolbar h1::before,
   :root[data-theme='atomic'] .node .halo,
   :root[data-theme='atomic'] .atomic-orbits,
   :root[data-theme='atomic'] .atomic-orbits .electron,
@@ -622,7 +621,7 @@
     animation: none;
   }
 
-  :root[data-theme='atomic'] :is(.toolbar, .side, .overlay) button:is(:hover, :active) {
+  :root[data-theme='atomic'] button:is(:hover, :active) {
     transform: none;
   }
 }

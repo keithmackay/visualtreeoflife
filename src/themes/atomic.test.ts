@@ -69,6 +69,25 @@ describe("skin 'atomic'", () => {
     }
   });
 
+  it('styles controls with theme-wide element rules, not per container', () => {
+    for (const element of ['button', 'select', 'input']) {
+      expect(rules).toMatch(new RegExp(`:where\\(:root\\[data-theme='atomic'\\]\\) ${element}[\\s,{:]`));
+    }
+  });
+
+  it('depends only on the app frame and the tree, never on a feature’s classes', () => {
+    const frame = ['toolbar', 'side', 'overlay', 'stage', 'links', 'link', 'node', 'dot', 'halo', 'name', 'count'];
+    const states = ['extinct', 'leaf', 'open', 'more', 'loading', 'selected'];
+    const own = /^(atomic-|orbit|electron)/;
+    const text = rules
+      .replace(/^@import[^;]*;/m, '')
+      .replace(/url\("[^"]*"\)|url\('[^']*'\)/g, '');
+    for (const [, name] of text.matchAll(/(?<![\w\d])\.([a-z][\w-]*)/gi)) {
+      if (own.test(name!)) continue;
+      expect([...frame, ...states], `.${name}`).toContain(name);
+    }
+  });
+
   it('keeps extinct taxa dashed, not told apart by colour alone', () => {
     expect(rules).toMatch(/\.link\.extinct[^{]*\{[^}]*stroke-dasharray/);
     expect(rules).toMatch(/\.node\.extinct[^{]*\.dot[^{]*\{[^}]*stroke-dasharray/);
