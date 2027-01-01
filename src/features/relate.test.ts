@@ -1,0 +1,202 @@
+import { zoomIdentity } from 'd3';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { Bus } from '../bus';
+import { TreeModel } from '../tree/model';
+import type { TreeView } from '../tree/view';
+import type { App, Taxon, TaxonSource, TreeNode } from '../types';
+import { install } from './relate';
+
+vi.mock('../data/enrich', () => ({
+  enrich: async (taxon: Taxon) => (taxon.id === 'artiodactyla' ? { commonName: 'Even-toed ungulate' } : {}),
+}));
+
+const taxon = (id: string, rank: string, parentId?: string, childCount = 0): Taxon => ({
+  id,
+  parentId,
+  name: id[0]!.toUpperCase() + id.slice(1),
+  rank,
+  extinct: false,
+  speciesCount: 1,
+  childCount,
+});
+
+const TAXA: Taxon[] = [
+  taxon('animalia', 'kingdom', undefined, 2),
+  taxon('plantae', 'kingdom', undefined, 1),
+  taxon('mammalia', 'class', 'animalia', 1),
+  taxon('aves', 'class', 'animalia', 1),
+  taxon('artiodactyla', 'order', 'mammalia', 2),
+  taxon('whale', 'species', 'artiodactyla'),
+  taxon('hippo', 'species', 'artiodactyla'),
+  taxon('chicken', 'species', 'aves'),
+  taxon('musa', 'species', 'plantae'),
+];
+const byId = new Map(TAXA.map((t) => [t.id, t]));
+
+const source: TaxonSource = {
+  roots: async () => ({ taxa: TAXA.filter((t) => !t.parentId), total: 2 }),
+  children: async (id) => {
+    const taxa = TAXA.filter((t) => t.parentId === id);
+    return { taxa, total: taxa.length };
+  },
+  lineage: async (id) => {
+    const line: Taxon[] = [];
+    for (let t = byId.get(id); t; t = t.parentId ? byId.get(t.parentId) : undefined) line.unshift(t);
+    return line;
+  },
+};
+
+const flush = async () => {
+  for (let i = 0; i < 20; i++) await new Promise((resolve) => setTimeout(resolve, 0));
+};
+
+function fakeApp(): App & { svg: SVGSVGElement } {
+  document.body.innerHTML = `
+    <header class="toolbar"><span class="spacer"></span></header>
+    <svg></svg><div class="overlay"></div><aside class="side"></aside>`;
+  const svg = document.querySelector('svg')!;
+  const bus = new Bus();
+  const model = new TreeModel(source);
+  let positions = new Map<string, { x: number; y: number }>();
+  const view = {
+    render: vi.fn(() => {
+      positions = new Map();
+      svg.querySelectorAll('g.node').forEach((g) => g.remove());
+      let row = 0;
+      const walk = (node: TreeNode, depth: number): void => {
+        positions.set(node.taxon.id, { x: depth * 230, y: row++ * 26 });
+        const g = document.createElementNS('http://www.w3.org/2000/svg', 'g');
+        g.setAttribute('class', 'node');
+        g.dataset.id = node.taxon.id;
+        svg.append(g);
+        if (node.expanded) node.children.forEach((child) => walk(child, depth + 1));
+      };
+      walk(model.root, 0);
+      bus.emit('rendered', undefined);
+    }),
+    positionOf: (node: TreeNode) => positions.get(node.taxon.id),
+    elementOf: (node: TreeNode) => svg.querySelector<SVGGElement>(`g.node[data-id="${node.taxon.id}"]`),
+    addLayer: (name: string) => {
+      const g = document.createElementNS('http://www.w3.org/2000/svg', 'g');
+      g.setAttribute('class', `layer layer-${name}`);
+      svg.append(g);
+      return g;
+    },
+    fit: vi.fn(),
+    centerOn: vi.fn(),
+    transform: zoomIdentity,
+  };
+  return {
+    svg,
+    source: Object.assign(source, { fetchJson: async () => ({ result: [] }) }),
+    model,
+    view: view as unknown as TreeView,
+    bus,
+    ui: {
+      toolbar: document.querySelector('.toolbar')!,
+      side: document.querySelector('.side')!,
+      overlay: document.querySelector('.overlay')!,
+      svg,
+    },
+    select: vi.fn(),
+    focusTaxon: vi.fn(),
+  };
+}
+
+async function start(hash: string) {
+  history.replaceState(null, '', hash);
+  const app = fakeApp();
+  install(app);
+  await app.model.expand(app.model.root);
+  app.view.render();
+  await flush();
+  return app;
+}
+
+beforeEach(() => {
+  vi.stubGlobal('matchMedia', (query: string) => ({ matches: query.includes('reduce'), media: query }));
+});
+
+afterEach(() => {
+  vi.unstubAllGlobals();
+  history.replaceState(null, '', '#');
+});
+
+describe('relate feature', () => {
+  it('adds a toolbar button that opens the pickers with example pairs', async () => {
+    const app = await start('#');
+    const button = [...app.ui.toolbar.querySelectorAll('button')].find((b) =>
+      b.textContent?.includes('How are they related?'),
+    )!;
+    expect(button.nextElementSibling?.className).toBe('spacer');
+    button.click();
+    const panel = app.ui.overlay.querySelector<HTMLElement>('.relate-panel')!;
+    expect(panel.hidden).toBe(false);
+    expect(panel.querySelectorAll('input[type="search"]')).toHaveLength(2);
+    expect(panel.textContent).toContain('whale and hippopotamus');
+    expect(panel.textContent).toContain('Use the selected taxon');
+  });
+
+  it('plays a pair from the URL: reveals both, draws the route and shows the card', async () => {
+    const app = await start('#relate=whale,hippo');
+    const whale = app.model.get('whale')!;
+    const hippo = app.model.get('hippo')!;
+    expect(app.view.positionOf(whale)).toBeDefined();
+    expect(app.view.positionOf(hippo)).toBeDefined();
+    // The branch that has nothing to do with the pair is closed again.
+    expect(app.model.get('plantae')?.expanded ?? false).toBe(false);
+
+    const edges = app.svg.querySelectorAll('.layer-relate path.relate-edge');
+    expect([...edges].map((e) => e.getAttribute('data-edge'))).toEqual(['whale>artiodactyla', 'artiodactyla>hippo']);
+    expect(app.view.elementOf(app.model.get('artiodactyla')!)?.classList.contains('relate-common')).toBe(true);
+
+    const card = app.ui.side.querySelector('.relate-card')!;
+    expect(card.textContent).toContain('share the group even-toed ungulates (order Artiodactyla)');
+    expect(card.textContent).toContain('2 steps');
+    expect(card.querySelector('.relate-ladder .split')).not.toBeNull();
+    expect(location.hash).toBe('#relate=whale,hippo');
+  });
+
+  it('keeps the path through re-renders and hides links that leave the view', async () => {
+    const app = await start('#relate=whale,hippo');
+    app.view.render();
+    expect(app.svg.querySelectorAll('.layer-relate path.relate-edge')).toHaveLength(2);
+    expect(app.view.elementOf(app.model.get('whale')!)?.classList.contains('relate-on-path')).toBe(true);
+    app.model.collapse(app.model.get('artiodactyla')!);
+    app.view.render();
+    expect(app.svg.querySelectorAll('.layer-relate path.relate-edge')).toHaveLength(0);
+  });
+
+  it('meets at Life for taxa in different kingdoms', async () => {
+    const app = await start('#relate=musa,chicken');
+    const card = app.ui.side.querySelector('.relate-card')!;
+    expect(card.textContent).toContain('share no group below Life');
+    expect(app.svg.querySelectorAll('.layer-relate path.relate-edge')).toHaveLength(5);
+  });
+
+  it('swaps and clears', async () => {
+    const app = await start('#relate=whale,hippo');
+    const card = () => app.ui.side.querySelector('.relate-card');
+    const buttonOf = (label: string) =>
+      [...card()!.querySelectorAll('button')].find((b) => b.textContent === label)!;
+    buttonOf('Swap').click();
+    await flush();
+    expect(location.hash).toBe('#relate=hippo,whale');
+    expect(app.svg.querySelector('.layer-relate path.relate-edge')?.getAttribute('data-edge')).toBe(
+      'hippo>artiodactyla',
+    );
+    buttonOf('Clear').click();
+    expect(card()).toBeNull();
+    expect(app.svg.querySelectorAll('.layer-relate path')).toHaveLength(0);
+    expect(app.svg.querySelector('.relate-on-path')).toBeNull();
+    expect(location.hash).toBe('');
+  });
+
+  it('plays a pair typed into the address bar later', async () => {
+    const app = await start('#');
+    history.replaceState(null, '', '#relate=whale,whale');
+    window.dispatchEvent(new HashChangeEvent('hashchange'));
+    await flush();
+    expect(app.ui.side.querySelector('.relate-card')?.textContent).toContain('Both picks are Whale');
+  });
+});
