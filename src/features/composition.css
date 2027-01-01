@@ -1,0 +1,157 @@
+/* Composition section: colours and fonts come only from the design tokens. */
+.composition {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  font-variant-numeric: tabular-nums;
+}
+
+.composition:empty {
+  display: none;
+}
+
+.composition h3 {
+  font-family: var(--font-display);
+  font-size: 15px;
+  margin: 0 0 6px;
+}
+
+.composition .sentence {
+  margin: 0 0 8px;
+}
+
+.composition .note,
+.composition .loading {
+  color: var(--ink-muted);
+  font-size: 12.5px;
+  margin: 6px 0 0;
+}
+
+.composition .bar-chart {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+
+.composition .bar-label {
+  fill: var(--ink);
+  font-family: var(--font-body);
+  font-size: 12.5px;
+  font-variant-numeric: tabular-nums;
+}
+
+.composition .bar-figures {
+  fill: var(--ink-muted);
+}
+
+.composition .bar-rect {
+  fill: var(--accent);
+}
+
+.composition .bar.extinct .bar-rect {
+  stroke: var(--ink-muted);
+  stroke-width: 1;
+  stroke-dasharray: 3 2;
+}
+
+.composition .hatch-bg {
+  fill: var(--surface);
+}
+
+.composition .hatch-line {
+  stroke: var(--ink-muted);
+  stroke-width: 2;
+}
+
+.composition .bar.clickable {
+  cursor: pointer;
+}
+
+.composition .bar.clickable:hover .bar-name,
+.composition .bar.clickable:focus-visible .bar-name {
+  text-decoration: underline;
+}
+
+.composition .bar:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.composition .split {
+  display: flex;
+  height: 12px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  overflow: hidden;
+}
+
+.composition .split-living {
+  background: var(--accent);
+}
+
+.composition .split-extinct {
+  background: repeating-linear-gradient(45deg, var(--surface) 0 3px, var(--ink-muted) 3px 5px);
+}
+
+.composition .split-figures {
+  margin: 6px 0 0;
+}
+
+.composition .ladder summary {
+  cursor: pointer;
+  font-family: var(--font-display);
+  font-size: 15px;
+  font-weight: 600;
+}
+
+.composition .ladder summary:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.composition .rungs {
+  list-style: none;
+  margin: 8px 0 0;
+  padding: 0 0 0 12px;
+  border-left: 2px solid var(--line);
+}
+
+.composition .rung {
+  display: grid;
+  gap: 0 8px;
+  padding: 4px 0 4px 10px;
+  margin-left: -1px;
+  border-left: 3px solid transparent;
+}
+
+.composition .rung.current {
+  border-left-color: var(--accent);
+  background: var(--bg);
+}
+
+.composition .rung-rank {
+  color: var(--ink-muted);
+  font-size: 11.5px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.composition .rung.current .rung-rank,
+.composition .rung.current .rung-name {
+  color: var(--ink);
+  font-weight: 600;
+}
+
+.composition .rung-gloss {
+  color: var(--ink-muted);
+  font-size: 12.5px;
+}
+
+.composition .visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
