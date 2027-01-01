@@ -1,6 +1,13 @@
 import { describe, expect, it } from 'vitest';
-import type { Taxon } from '../types';
-import { describeComposition, extinctSplit, rankGloss, topWithOthers } from './composition';
+import { TreeModel } from '../tree/model';
+import type { Taxon, TaxonSource, TreeNode } from '../types';
+import {
+  describeComposition,
+  extinctSplit,
+  rankGloss,
+  selectChild,
+  topWithOthers,
+} from './composition';
 
 const t = (name: string, speciesCount: number, extinct = false, rank = 'order'): Taxon => ({
   id: name,
@@ -98,5 +105,34 @@ describe('rankGloss', () => {
     expect(rankGloss('megaclass')).toMatch(/class/);
     expect(rankGloss('unranked')).toMatch(/no formal rank/i);
     expect(rankGloss('whatever')).toMatch(/\S/);
+  });
+});
+
+describe('selectChild', () => {
+  const kid = (id: string, parentId: string): Taxon => ({ ...t(id, 1), parentId });
+
+  it('pages the parent in and opens it so a child beyond the first page is in the model', async () => {
+    const all = Array.from({ length: 100 }, (_, i) => kid(`k${i}`, 'p'));
+    const p: Taxon = { ...t('p', 100), childCount: 100 };
+    const source: TaxonSource = {
+      roots: async () => ({ taxa: [p], total: 1 }),
+      children: async (_id, offset, limit) => ({
+        taxa: all.slice(offset, offset + limit),
+        total: all.length,
+      }),
+      lineage: async () => [],
+    };
+    const model = new TreeModel(source);
+    await model.loadMore(model.root);
+    const parent = model.get('p')!;
+    expect(model.get('k90')).toBeUndefined();
+    let seen: TreeNode | undefined;
+    const focusTaxon = async (id: string): Promise<TreeNode> => {
+      seen = model.get(id);
+      return seen!;
+    };
+    await selectChild({ model, focusTaxon }, parent, 'k90');
+    expect(seen).toBeDefined();
+    expect(parent.expanded).toBe(true);
   });
 });

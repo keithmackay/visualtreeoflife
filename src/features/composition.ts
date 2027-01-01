@@ -183,6 +183,26 @@ interface Loaded {
   total: number;
 }
 
+/**
+ * Selects a child shown in the chart. The chart read its children straight from the source, so the
+ * tree may not hold them yet: open the parent and page its children in until the child is there,
+ * then let the app open the lineage, centre and select it.
+ */
+export async function selectChild(
+  app: Pick<App, 'model' | 'focusTaxon'>,
+  parent: TreeNode,
+  id: string,
+): Promise<void> {
+  const { model } = app;
+  await model.expand(parent);
+  while (!model.get(id) && model.remaining(parent) > 0) {
+    const before = parent.fetched;
+    await model.loadMore(parent);
+    if (parent.fetched === before) break;
+  }
+  await app.focusTaxon(id);
+}
+
 export function install(app: App): void {
   const section = el('section', 'composition');
   app.ui.side.append(section);
@@ -204,7 +224,7 @@ export function install(app: App): void {
   let current: TreeNode | null = null;
 
   const choose = (id: string): void => {
-    void app.focusTaxon(id);
+    if (current) void selectChild(app, current, id);
   };
 
   const drawBars = (parent: Taxon, comp: Composition, unloaded: number): HTMLElement => {
