@@ -127,8 +127,8 @@ describe('enrich', () => {
   it('takes the Catalogue of Life English common name only when the others give none', async () => {
     const info = {
       vernacularNames: [
-        { name: 'Tigre', language: 'fra' },
-        { name: 'Sumatran tiger', language: 'eng' },
+        { vernacularName: 'Tigre', language: 'fra' },
+        { vernacularName: 'Sumatran tiger', language: 'eng' },
       ],
     };
     const bare = fakeFetch({

@@ -157,10 +157,10 @@ export function createEnricher(options: EnricherOptions = {}): Enricher {
 
   async function fromCatalogue(taxon: Taxon): Promise<string | undefined> {
     const info = (await fetchJson(`${COL_API}/taxon/${encodeURIComponent(taxon.id)}/info`)) as {
-      vernacularNames?: { name?: string; language?: string }[];
+      vernacularNames?: { vernacularName?: string; language?: string }[];
     };
     const names = info.vernacularNames ?? [];
-    return (names.find((n) => n.language === 'eng') ?? names[0])?.name;
+    return (names.find((n) => n.language === 'eng') ?? names[0])?.vernacularName;
   }
 
   async function gather(taxon: Taxon): Promise<Enrichment> {
