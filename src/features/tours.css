@@ -1,0 +1,162 @@
+/* Tour captions, the Surprise me card and the list of tours. Colours and fonts come from the design tokens only. */
+.tour-card,
+.tours-menu {
+  position: absolute;
+  background: var(--surface);
+  color: var(--ink);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  box-shadow: 0 6px 24px color-mix(in srgb, var(--ink) 18%, transparent);
+  padding: 14px 18px;
+}
+
+.tour-card {
+  left: 50%;
+  bottom: 16px;
+  transform: translateX(-50%);
+  width: min(560px, calc(100% - 32px));
+}
+
+.tours-menu {
+  left: 16px;
+  top: 12px;
+  width: min(420px, calc(100% - 32px));
+  max-height: calc(100% - 24px);
+  overflow-y: auto;
+}
+
+.tours-menu ul {
+  list-style: none;
+  margin: 8px 0;
+  padding: 0;
+  display: grid;
+  gap: 6px;
+}
+
+.tour-pick {
+  display: block;
+  width: 100%;
+  text-align: left;
+  background: var(--bg);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  padding: 8px 12px;
+  cursor: pointer;
+}
+
+.tour-pick:hover {
+  border-color: var(--accent);
+}
+
+.tour-pick-title {
+  display: block;
+  font-family: var(--font-display);
+  font-weight: 600;
+}
+
+.tour-pick-blurb {
+  display: block;
+  color: var(--ink-muted);
+  font-size: 13px;
+}
+
+.tour-kicker {
+  color: var(--ink-muted);
+  font-size: 12px;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.tour-title {
+  font-family: var(--font-display);
+  font-size: 19px;
+  margin: 2px 0 4px;
+}
+
+.tour-sci {
+  margin: 0 0 6px;
+  color: var(--ink-muted);
+}
+
+.tour-text {
+  margin: 0 0 8px;
+}
+
+.tour-note {
+  margin: 0 0 8px;
+  color: var(--ink-muted);
+  font-size: 13px;
+}
+
+.tour-dots {
+  display: flex;
+  gap: 6px;
+  list-style: none;
+  margin: 0 0 10px;
+  padding: 0;
+}
+
+.tour-dots li {
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  border: 1px solid var(--accent);
+  background: transparent;
+}
+
+.tour-dots li.done {
+  background: var(--line);
+}
+
+.tour-dots li.current {
+  background: var(--accent);
+}
+
+.tour-actions {
+  display: flex;
+  gap: 8px;
+}
+
+.tour-exit {
+  margin-left: auto;
+}
+
+.tour-card button {
+  background: var(--bg);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  padding: 5px 12px;
+  min-height: 32px;
+  cursor: pointer;
+}
+
+.tour-card button:hover:not(:disabled) {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+
+.tour-card button:disabled {
+  color: var(--ink-muted);
+  cursor: default;
+}
+
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .tour-card {
+    animation: tour-in 0.25s ease-out;
+  }
+  @keyframes tour-in {
+    from {
+      opacity: 0;
+      transform: translateX(-50%) translateY(8px);
+    }
+  }
+}
