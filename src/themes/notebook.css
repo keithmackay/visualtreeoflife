@@ -1,16 +1,665 @@
-/* Late 19th-century explorer's notebook: ink on aged paper. Starter palette; the full skin builds on it. */
+@import url('https://fonts.googleapis.com/css2?family=Caveat:wght@500&family=EB+Garamond:ital,wght@0,400..600;1,400..600&family=IM+Fell+English:ital@0;1&family=IM+Fell+English+SC&display=swap');
+
+/*
+ * Late 19th-century explorer's notebook: iron-gall and sepia ink on aged, foxed paper, as Darwin,
+ * Wallace or Haeckel might have kept it. Branches are drawn with a dip pen (skin-notebook.ts adds the
+ * pen filters), names are set in an italic book face, headings in a period display face, and asides
+ * are pencilled in a restrained hand. Every colour below derives from the tokens in this block.
+ */
 :root[data-theme='notebook'] {
-  --bg: #efe4cc;
+  --bg: #ede0c2;
   --surface: #f6eedb;
-  --ink: #2e2415;
-  --ink-muted: #7a684a;
-  --line: #8a7353;
-  --accent: #8c2f1b;
+  --ink: #2a1c0e;
+  --ink-muted: #5e4a2e;
+  --line: #5a4226;
+  --accent: #8a2a17;
   --node-fill: #f6eedb;
-  --node-stroke: #3b2d1a;
-  --extinct: #8b8069;
-  --threatened: #b4541f;
-  --font-display: 'Iowan Old Style', 'Palatino Linotype', Palatino, 'Book Antiqua', Georgia, serif;
-  --font-body: 'Iowan Old Style', 'Palatino Linotype', Palatino, Georgia, serif;
-  --radius: 2px;
+  --node-stroke: #2a1c0e;
+  --extinct: #625d52;
+  --threatened: #954017;
+  --font-display: 'IM Fell English', 'Iowan Old Style', 'Palatino Linotype', Palatino, Georgia, serif;
+  --font-body: 'EB Garamond', 'Iowan Old Style', 'Palatino Linotype', Palatino, Georgia, serif;
+  --radius: 1px;
+  /* This skin's own faces: small capitals for ranks and buttons, a hand for marginal notes. */
+  --font-caps: 'IM Fell English SC', 'IM Fell English', 'Palatino Linotype', Palatino, Georgia, serif;
+  --font-hand: 'Caveat', 'Bradley Hand', 'Segoe Print', 'Comic Sans MS', cursive;
+  --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+  --rule: color-mix(in srgb, var(--line) 22%, transparent);
+}
+
+/* ---------- The paper ---------- */
+
+:root[data-theme='notebook'] body {
+  font-size: 16px;
+  background:
+    radial-gradient(ellipse 9px 7px at 12% 18%, color-mix(in srgb, var(--threatened) 14%, transparent), transparent),
+    radial-gradient(ellipse 5px 6px at 13.2% 19.5%, color-mix(in srgb, var(--threatened) 10%, transparent), transparent),
+    radial-gradient(circle 14px at 71% 83%, color-mix(in srgb, var(--threatened) 9%, transparent), transparent),
+    radial-gradient(circle 4px at 73% 81%, color-mix(in srgb, var(--threatened) 14%, transparent), transparent),
+    radial-gradient(ellipse 22px 16px at 38% 64%, color-mix(in srgb, var(--threatened) 6%, transparent), transparent),
+    radial-gradient(circle 6px at 88% 12%, color-mix(in srgb, var(--threatened) 10%, transparent), transparent),
+    radial-gradient(ellipse 120% 90% at 50% 45%, transparent 55%, color-mix(in srgb, var(--line) 22%, transparent)),
+    var(--bg);
+}
+
+/* Grain and fibres over everything, drawn in the ink colour through a noise mask. */
+:root[data-theme='notebook'] body::before {
+  content: '';
+  position: fixed;
+  inset: 0;
+  z-index: 20;
+  pointer-events: none;
+  background: var(--ink);
+  opacity: 0.09;
+  mix-blend-mode: multiply;
+  -webkit-mask-image: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' width='220' height='220'><filter id='g'><feTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='3' stitchTiles='stitch'/><feColorMatrix values='0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 1.4 0 0 0 -.62'/></filter><filter id='f'><feTurbulence type='fractalNoise' baseFrequency='.012 .35' numOctaves='2' seed='4' stitchTiles='stitch'/><feColorMatrix values='0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 1.6 0 0 0 -.95'/></filter><rect width='100%' height='100%' filter='url(%23g)'/><rect width='100%' height='100%' filter='url(%23f)'/></svg>");
+  mask-image: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' width='220' height='220'><filter id='g'><feTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='3' stitchTiles='stitch'/><feColorMatrix values='0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 1.4 0 0 0 -.62'/></filter><filter id='f'><feTurbulence type='fractalNoise' baseFrequency='.012 .35' numOctaves='2' seed='4' stitchTiles='stitch'/><feColorMatrix values='0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 1.6 0 0 0 -.95'/></filter><rect width='100%' height='100%' filter='url(%23g)'/><rect width='100%' height='100%' filter='url(%23f)'/></svg>");
+}
+
+:root[data-theme='notebook'] ::selection {
+  background: color-mix(in srgb, var(--accent) 22%, transparent);
+  color: var(--ink);
+}
+
+:root[data-theme='notebook'] * {
+  scrollbar-color: color-mix(in srgb, var(--line) 55%, transparent) transparent;
+  scrollbar-width: thin;
+}
+
+/* ---------- Toolbar: the journal's title page ---------- */
+
+:root[data-theme='notebook'] .toolbar {
+  background:
+    linear-gradient(to bottom, transparent calc(100% - 7px), var(--rule) calc(100% - 7px) calc(100% - 6px), transparent calc(100% - 6px)),
+    color-mix(in srgb, var(--surface) 70%, transparent);
+  border-bottom: 3px double var(--line);
+  padding: 10px 20px 12px;
+  gap: 14px;
+}
+
+:root[data-theme='notebook'] .brand {
+  font-family: var(--font-display);
+  font-size: 26px;
+  font-weight: 400;
+  letter-spacing: 0.01em;
+  display: inline-flex;
+  align-items: baseline;
+  gap: 12px;
+}
+
+:root[data-theme='notebook'] .brand::after {
+  content: 'Field journal \00B7  MDCCCLXXXVIII';
+  font-family: var(--font-caps);
+  font-size: 12px;
+  letter-spacing: 0.16em;
+  color: var(--ink-muted);
+  padding-left: 12px;
+  border-left: 1px solid var(--line);
+}
+
+:root[data-theme='notebook'] .toolbar label {
+  font-family: var(--font-hand);
+  font-size: 19px;
+  color: var(--ink-muted);
+  gap: 8px;
+}
+
+/* ---------- Controls, wherever a feature puts them ---------- */
+
+:root[data-theme='notebook'] :is(button, select) {
+  font-family: var(--font-caps);
+  font-size: 15px;
+  letter-spacing: 0.04em;
+}
+
+:where(:root[data-theme='notebook']) :is(button, select, input, textarea) {
+  color: var(--ink);
+  border-radius: var(--radius);
+}
+
+:where(:root[data-theme='notebook']) :is(button, select),
+:root[data-theme='notebook'] .toolbar :is(button, select) {
+  background: linear-gradient(to bottom, var(--surface), color-mix(in srgb, var(--surface) 80%, var(--bg)));
+  border: 1px solid var(--line);
+  box-shadow:
+    inset 0 0 0 2px var(--surface),
+    inset 0 0 0 3px var(--rule),
+    0 1px 0 color-mix(in srgb, var(--line) 30%, transparent);
+  cursor: pointer;
+  transition:
+    color 0.2s,
+    border-color 0.2s,
+    background-color 0.2s,
+    transform 0.12s var(--ease-out);
+}
+
+:where(:root[data-theme='notebook']) button:hover,
+:root[data-theme='notebook'] .toolbar button:hover {
+  color: var(--accent);
+  border-color: var(--accent);
+  background: color-mix(in srgb, var(--accent) 7%, var(--surface));
+}
+
+:where(:root[data-theme='notebook']) button:active,
+:root[data-theme='notebook'] .toolbar button:active {
+  transform: translateY(1px);
+  box-shadow: inset 0 1px 2px color-mix(in srgb, var(--ink) 25%, transparent);
+}
+
+:where(:root[data-theme='notebook']) :is(button, select, input, textarea):disabled {
+  color: var(--ink-muted);
+  border-style: dashed;
+  cursor: not-allowed;
+}
+
+:where(:root[data-theme='notebook']) select,
+:root[data-theme='notebook'] .toolbar select {
+  appearance: none;
+  padding-right: 28px;
+  background:
+    linear-gradient(45deg, transparent 50%, var(--ink-muted) 50%) right 14px center / 5px 5px no-repeat,
+    linear-gradient(135deg, var(--ink-muted) 50%, transparent 50%) right 9px center / 5px 5px no-repeat,
+    linear-gradient(to bottom, var(--surface), color-mix(in srgb, var(--surface) 80%, var(--bg)));
+}
+
+:root[data-theme='notebook'] option {
+  background: var(--surface);
+  color: var(--ink);
+  font-family: var(--font-body);
+}
+
+/* A field to write in is a ruled line, not a box. */
+:where(:root[data-theme='notebook']) :is(input:not([type='checkbox'], [type='radio'], [type='range']), textarea),
+:root[data-theme='notebook'] .toolbar input:not([type='checkbox'], [type='radio'], [type='range']) {
+  background: color-mix(in srgb, var(--surface) 45%, transparent);
+  border: 0;
+  border-bottom: 1px solid var(--line);
+  box-shadow: 0 3px 0 -2px var(--rule);
+  font-family: var(--font-body);
+  font-size: 16px;
+  transition:
+    border-color 0.2s,
+    background-color 0.2s;
+}
+
+:root[data-theme='notebook'] :is(input, textarea)::placeholder {
+  font-family: var(--font-hand);
+  font-size: 18px;
+  color: var(--ink-muted);
+  opacity: 1;
+}
+
+:root[data-theme='notebook'] :is(input, textarea):focus {
+  border-bottom-color: var(--accent);
+  background: var(--surface);
+}
+
+:root[data-theme='notebook'] :is(input[type='checkbox'], input[type='radio'], input[type='range'], progress) {
+  accent-color: var(--accent);
+}
+
+/* Focus is underscored in red ink: a solid ring, set off from the control. */
+:root[data-theme='notebook'] :focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 3px;
+}
+
+:root[data-theme='notebook'] :is(a, .info .lineage button) {
+  color: var(--accent);
+  text-decoration: underline;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 3px;
+  text-decoration-color: color-mix(in srgb, var(--accent) 45%, transparent);
+  transition: text-decoration-color 0.2s;
+}
+
+:root[data-theme='notebook'] :is(a, .info .lineage button):hover {
+  text-decoration-color: var(--accent);
+  text-decoration-style: wavy;
+}
+
+/* ---------- The stage: a page with a ruled margin and a compass rose ---------- */
+
+:root[data-theme='notebook'] .stage {
+  background: linear-gradient(
+    to right,
+    transparent 46px,
+    color-mix(in srgb, var(--accent) 32%, transparent) 46px 47px,
+    transparent 47px 50px,
+    color-mix(in srgb, var(--accent) 32%, transparent) 50px 51px,
+    transparent 51px
+  );
+}
+
+:root[data-theme='notebook'] .stage::before {
+  content: '';
+  position: absolute;
+  left: 66px;
+  bottom: 22px;
+  width: 92px;
+  height: 92px;
+  pointer-events: none;
+  background: var(--line);
+  opacity: 0.38;
+  -webkit-mask: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100' fill='none' stroke='black' stroke-width='.7'><circle cx='50' cy='50' r='30'/><circle cx='50' cy='50' r='27' stroke-width='.35'/><circle cx='50' cy='50' r='33' stroke-width='3' stroke-dasharray='.45 2.79'/><path d='M50 50L71 29M50 50L71 71M50 50L29 71M50 50L29 29' stroke-width='.4'/><path d='M50 12L54 46L88 50L54 54L50 88L46 54L12 50L46 46Z'/><path d='M50 12L54 46L50 50ZM88 50L54 54L50 50ZM50 88L46 54L50 50ZM12 50L46 46L50 50Z' fill='black'/><circle cx='50' cy='50' r='1.6' fill='black'/><text x='50' y='9' font-family='Georgia,serif' font-size='9' text-anchor='middle' fill='black' stroke='none'>N</text></svg>") center / contain no-repeat;
+  mask: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100' fill='none' stroke='black' stroke-width='.7'><circle cx='50' cy='50' r='30'/><circle cx='50' cy='50' r='27' stroke-width='.35'/><circle cx='50' cy='50' r='33' stroke-width='3' stroke-dasharray='.45 2.79'/><path d='M50 50L71 29M50 50L71 71M50 50L29 71M50 50L29 29' stroke-width='.4'/><path d='M50 12L54 46L88 50L54 54L50 88L46 54L12 50L46 46Z'/><path d='M50 12L54 46L50 50ZM88 50L54 54L50 50ZM50 88L46 54L50 50ZM12 50L46 46L50 50Z' fill='black'/><circle cx='50' cy='50' r='1.6' fill='black'/><text x='50' y='9' font-family='Georgia,serif' font-size='9' text-anchor='middle' fill='black' stroke='none'>N</text></svg>") center / contain no-repeat;
+}
+
+/* ---------- The tree, in dip pen ---------- */
+
+:root[data-theme='notebook'] .link {
+  stroke: var(--line);
+  stroke-width: 1.35px;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+:root[data-theme='notebook'] .notebook-ink .links {
+  filter: url('#notebook-pen');
+}
+
+/* Extinct lineages and the "n more" stub are pencilled: finer, greyer, and broken. */
+:root[data-theme='notebook'] .link.extinct,
+:root[data-theme='notebook'] .link.more {
+  stroke: var(--extinct);
+  stroke-width: 1.1px;
+  stroke-dasharray: 2.5 3.5;
+}
+
+:root[data-theme='notebook'] .node .dot {
+  stroke: var(--node-stroke);
+  stroke-width: 1.4px;
+  transform-box: fill-box;
+  transform-origin: center;
+  transition:
+    fill 0.2s,
+    transform 0.25s var(--ease-out);
+}
+
+:root[data-theme='notebook'] .notebook-ink .node .dot {
+  filter: url('#notebook-pool');
+}
+
+/* Where the nib rested on an unopened taxon the ink pools. */
+:root[data-theme='notebook'] .node:not(.leaf):not(.open):not(.more) .dot {
+  fill: var(--node-stroke);
+  stroke: color-mix(in srgb, var(--node-stroke) 55%, var(--bg));
+  stroke-width: 1.8px;
+}
+
+:root[data-theme='notebook'] .node:hover .dot {
+  transform: scale(1.12);
+}
+
+/* Hover is a light pencil circle; the selection is ringed in red ink, drawn on. */
+:root[data-theme='notebook'] .node .halo {
+  fill: color-mix(in srgb, var(--accent) 7%, transparent);
+  stroke: var(--accent);
+  stroke-width: 1px;
+  stroke-dasharray: 1.5 2.5;
+  stroke-linecap: round;
+  transform: rotate(-115deg);
+  transition: opacity 0.25s;
+}
+
+:root[data-theme='notebook'] .node:hover .halo,
+:root[data-theme='notebook'] .node:focus-visible .halo {
+  opacity: 0.7;
+}
+
+:root[data-theme='notebook'] .node:focus-visible .halo {
+  stroke-dasharray: none;
+  stroke-width: 2px;
+}
+
+:root[data-theme='notebook'] .node.selected .halo {
+  opacity: 1;
+  fill: color-mix(in srgb, var(--accent) 10%, transparent);
+  stroke-width: 1.6px;
+  stroke-dasharray: 130;
+  stroke-dashoffset: 0;
+  animation: notebook-ring 0.6s var(--ease-out) both;
+}
+
+@keyframes notebook-ring {
+  from {
+    stroke-dashoffset: 130;
+  }
+}
+
+:root[data-theme='notebook'] .node text {
+  fill: var(--ink);
+  font-family: var(--font-body);
+  font-size: 14px;
+  stroke: var(--bg);
+  stroke-width: 4.5px;
+  stroke-opacity: 0.92;
+  transition: fill 0.2s;
+}
+
+:root[data-theme='notebook'] .node:is(.rank-kingdom, .rank-phylum, .rank-class, .rank-superkingdom, .rank-domain, .rank-realm) .name,
+:root[data-theme='notebook'] .node.rank-unranked:not(.binomial) .name {
+  font-family: var(--font-caps);
+  letter-spacing: 0.04em;
+}
+
+:root[data-theme='notebook'] .node.binomial .name {
+  font-style: italic;
+}
+
+:root[data-theme='notebook'] .node:hover text,
+:root[data-theme='notebook'] .node:focus-visible text {
+  fill: var(--accent);
+}
+
+:root[data-theme='notebook'] .node.selected .name {
+  fill: var(--accent);
+  font-weight: 600;
+}
+
+:root[data-theme='notebook'] .node .count {
+  fill: var(--ink-muted);
+  font-family: var(--font-hand);
+  font-size: 15px;
+  font-style: normal;
+  font-weight: 500;
+  letter-spacing: 0;
+}
+
+/* Extinct taxa: faded pencil, in the hand, kept with their dagger and their broken outline. */
+:root[data-theme='notebook'] .node.extinct .dot {
+  stroke: var(--extinct);
+  stroke-width: 1.2px;
+  stroke-dasharray: 1.6 1.9;
+}
+
+:root[data-theme='notebook'] .node.extinct:not(.leaf):not(.open) .dot {
+  fill: color-mix(in srgb, var(--extinct) 55%, var(--bg));
+}
+
+:root[data-theme='notebook'] .node.extinct text {
+  fill: var(--extinct);
+}
+
+:root[data-theme='notebook'] .node.extinct .name {
+  font-family: var(--font-hand);
+  font-size: 16.5px;
+  font-style: normal;
+  font-weight: 500;
+  letter-spacing: 0.01em;
+}
+
+:root[data-theme='notebook'] .node.more .dot {
+  fill: var(--bg);
+  stroke: var(--extinct);
+  stroke-dasharray: 1.2 1.6;
+}
+
+:root[data-theme='notebook'] .node.more text {
+  fill: var(--ink-muted);
+  font-family: var(--font-hand);
+  font-size: 16px;
+  font-style: normal;
+  font-weight: 500;
+}
+
+:root[data-theme='notebook'] .node.more:hover text {
+  fill: var(--accent);
+}
+
+/* Fetching: the ink spreads into the paper. */
+:root[data-theme='notebook'] .node.loading .dot {
+  animation: notebook-blot 0.9s ease-in-out infinite alternate;
+}
+
+@keyframes notebook-blot {
+  to {
+    stroke-width: 6px;
+    stroke-opacity: 0.25;
+  }
+}
+
+/* ---------- The side column: specimen cards pasted onto the page ---------- */
+
+:root[data-theme='notebook'] .side {
+  background:
+    linear-gradient(to right, color-mix(in srgb, var(--line) 16%, transparent), transparent 14px),
+    color-mix(in srgb, var(--bg) 85%, var(--line));
+  border-left: 3px double var(--line);
+  padding: 22px 20px 24px;
+  gap: 24px;
+}
+
+:root[data-theme='notebook'] .side > * {
+  position: relative;
+  flex-shrink: 0;
+  background:
+    repeating-linear-gradient(to bottom, transparent 0 25px, var(--rule) 25px 26px) 0 12px / 100% calc(100% - 24px) no-repeat,
+    var(--surface);
+  border: 1px solid color-mix(in srgb, var(--line) 35%, transparent);
+  border-radius: var(--radius);
+  padding: 18px 18px 16px;
+  box-shadow:
+    0 1px 0 color-mix(in srgb, var(--line) 25%, transparent),
+    0 8px 16px -10px color-mix(in srgb, var(--ink) 45%, transparent);
+  transform: rotate(-0.3deg);
+}
+
+:root[data-theme='notebook'] .side > :nth-child(even) {
+  transform: rotate(0.35deg);
+}
+
+/* A strip of translucent gummed paper holds each card. */
+:root[data-theme='notebook'] .side > *::before {
+  content: '';
+  position: absolute;
+  top: -9px;
+  left: 50%;
+  width: 78px;
+  height: 20px;
+  margin-left: -39px;
+  background: color-mix(in srgb, var(--surface) 55%, transparent);
+  border-left: 1px dashed color-mix(in srgb, var(--line) 25%, transparent);
+  border-right: 1px dashed color-mix(in srgb, var(--line) 25%, transparent);
+  box-shadow: 0 1px 2px color-mix(in srgb, var(--ink) 12%, transparent);
+  transform: rotate(-2.5deg);
+  pointer-events: none;
+}
+
+:root[data-theme='notebook'] .side :is(h2, h3, h4) {
+  font-family: var(--font-display);
+  font-weight: 400;
+  color: var(--ink);
+}
+
+:root[data-theme='notebook'] .side :is(h3, h4) {
+  font-size: 19px;
+  margin: 0 0 8px;
+}
+
+:root[data-theme='notebook'] .info > * {
+  animation: notebook-ink-in 0.45s var(--ease-out) both;
+}
+
+:root[data-theme='notebook'] .info > :nth-child(2) {
+  animation-delay: 40ms;
+}
+
+:root[data-theme='notebook'] .info > :nth-child(n + 3) {
+  animation-delay: 80ms;
+}
+
+@keyframes notebook-ink-in {
+  from {
+    opacity: 0;
+    filter: blur(0.8px);
+  }
+}
+
+:root[data-theme='notebook'] .info .rank {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-family: var(--font-caps);
+  font-size: 14px;
+  letter-spacing: 0.14em;
+  text-transform: none;
+  color: var(--ink-muted);
+}
+
+:root[data-theme='notebook'] .info .rank::after {
+  content: '';
+  flex: 1;
+  border-top: 1px solid var(--line);
+  border-bottom: 1px solid var(--rule);
+  height: 3px;
+}
+
+:root[data-theme='notebook'] .info h2 {
+  font-size: 29px;
+  line-height: 1.1;
+  margin: 6px 0 0;
+}
+
+:root[data-theme='notebook'] .info h2.binomial {
+  font-family: var(--font-body);
+  font-style: italic;
+  font-weight: 500;
+}
+
+:root[data-theme='notebook'] .info .common {
+  font-family: var(--font-hand);
+  font-size: 21px;
+  line-height: 1.2;
+  color: var(--ink-muted);
+  margin: 2px 0 0;
+}
+
+:root[data-theme='notebook'] .info .common:empty {
+  display: none;
+}
+
+:root[data-theme='notebook'] .info .facts {
+  gap: 4px 14px;
+}
+
+:root[data-theme='notebook'] .info .facts li {
+  border: 0;
+  border-bottom: 1px dotted var(--line);
+  border-radius: 0;
+  padding: 0 1px 1px;
+  font-size: 14px;
+}
+
+:root[data-theme='notebook'] .info .facts .status-extinct {
+  font-family: var(--font-hand);
+  font-size: 18px;
+  color: var(--extinct);
+  border-bottom: 1px dashed var(--extinct);
+}
+
+/* The picture as a mounted plate: toned, ruled twice, captioned (see skin-notebook.ts). */
+:root[data-theme='notebook'] .info img {
+  margin: 16px 4px 0;
+  width: calc(100% - 8px);
+  padding: 5px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 0;
+  box-shadow:
+    0 0 0 3px var(--surface),
+    0 0 0 4px color-mix(in srgb, var(--line) 55%, transparent);
+  filter: sepia(0.6) saturate(0.7) contrast(0.96);
+  transition: filter 0.6s var(--ease-out);
+}
+
+:root[data-theme='notebook'] .info img:hover {
+  filter: sepia(0.15) saturate(0.95);
+}
+
+:root[data-theme='notebook'] .info .notebook-plate {
+  margin: 10px 0 12px;
+  text-align: center;
+  font-family: var(--font-display);
+  font-style: italic;
+  font-size: 14px;
+  color: var(--ink-muted);
+}
+
+:root[data-theme='notebook'] .info .summary {
+  font-size: 16px;
+  line-height: 1.5;
+  hyphens: auto;
+}
+
+:root[data-theme='notebook'] .info .summary::first-letter {
+  float: left;
+  font-family: var(--font-display);
+  font-size: 3.1em;
+  line-height: 0.82;
+  margin: 4px 6px 0 0;
+  color: var(--accent);
+}
+
+:root[data-theme='notebook'] .info .lineage {
+  font-size: 14px;
+  gap: 2px 6px;
+  padding-top: 10px;
+  border-top: 1px solid var(--rule);
+}
+
+:root[data-theme='notebook'] .info .lineage button {
+  font-family: var(--font-body);
+  font-style: italic;
+  font-size: inherit;
+  letter-spacing: 0;
+  box-shadow: none;
+}
+
+:root[data-theme='notebook'] .info .lineage li:not(:last-child)::after {
+  content: '\2014';
+  margin-left: 6px;
+  color: var(--ink-muted);
+}
+
+:root[data-theme='notebook'] .info .hint {
+  font-family: var(--font-hand);
+  font-size: 20px;
+  line-height: 1.3;
+}
+
+/* Messages arrive as a slip of paper tucked into the page. */
+:root[data-theme='notebook'] .notice {
+  background: var(--surface);
+  border: 1px solid var(--threatened);
+  box-shadow: 0 8px 18px -10px color-mix(in srgb, var(--ink) 50%, transparent);
+  transform: translateX(-50%) rotate(-0.6deg);
+  font-family: var(--font-body);
+}
+
+@media (max-width: 760px) {
+  :root[data-theme='notebook'] .side {
+    border-left: 0;
+    border-top: 3px double var(--line);
+  }
+
+  :root[data-theme='notebook'] .brand::after {
+    display: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root[data-theme='notebook'] .node.selected .halo,
+  :root[data-theme='notebook'] .node.loading .dot,
+  :root[data-theme='notebook'] .info > * {
+    animation: none;
+  }
+
+  :root[data-theme='notebook'] :is(.node .dot, .node .halo, .info img, button, select, input) {
+    transition: none;
+  }
+
+  :root[data-theme='notebook'] .node:hover .dot {
+    transform: none;
+  }
 }
