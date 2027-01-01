@@ -74,12 +74,13 @@ describe('info panel', () => {
     expect(side.querySelector('.summary')?.textContent).toBe('A big cat.');
   });
 
-  it('gives extinct taxa an Extinct badge at once and keeps the existing fact', () => {
+  it('gives extinct taxa one Extinct badge at once, not a second chip among the facts', () => {
     answer = new Promise(() => {});
     const side = setup(taxon({ name: 'Raphus cucullatus', extinct: true }));
     const badge = side.querySelector('.status-badge.status-extinct');
     expect(badge?.textContent).toContain('Extinct');
-    expect(side.querySelector('.facts .status-extinct')?.textContent).toBe('† Extinct');
+    expect(side.querySelector('.facts .status-extinct')).toBeNull();
+    expect(side.textContent?.match(/Extinct/g)).toHaveLength(1);
   });
 
   it('hides the photo room when no picture turns up', async () => {

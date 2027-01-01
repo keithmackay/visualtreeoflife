@@ -64,7 +64,6 @@ export function install(app: App): void {
     if (taxon.extinct) showStatus('extinct');
 
     const facts = el('ul', 'facts');
-    if (taxon.extinct) facts.append(el('li', 'status-extinct', '† Extinct'));
     if (taxon.speciesCount > 1) {
       facts.append(el('li', undefined, `${numberFormat.format(taxon.speciesCount)} species`));
     }

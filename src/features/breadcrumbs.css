@@ -1,7 +1,9 @@
-.breadcrumbs { position: absolute; inset: 8px 12px auto; overflow-x: auto; white-space: nowrap; padding: 4px 8px; background: color-mix(in srgb, var(--surface) 92%, transparent); border: 1px solid var(--line); border-radius: var(--radius); pointer-events: auto; }
+.breadcrumbs { grid-area: 1 / 1; position: relative; z-index: 1; margin: 8px 12px 0; overflow-x: auto; white-space: nowrap; padding: 4px 8px; background: color-mix(in srgb, var(--surface) 92%, transparent); border: 1px solid var(--line); border-radius: var(--radius); pointer-events: auto; }
 .breadcrumbs ol { display: flex; align-items: end; gap: 2px; margin: 0; padding: 0; list-style: none; }
 .breadcrumbs li { display: flex; align-items: end; gap: 2px; }
 .breadcrumbs button { display: inline-flex; flex-direction: column; align-items: start; border: 0; background: transparent; color: var(--ink); padding: 2px 5px; cursor: pointer; }
 .breadcrumbs button:hover { color: var(--accent); }
 .breadcrumbs small { color: var(--ink-muted); font-size: .75em; }
 .breadcrumb-menu { position: fixed; display: flex; flex-direction: column; padding: 4px; background: var(--surface); border: 1px solid var(--line); list-style: none; }
+/* Nothing selected yet: no empty box. It keeps its width, which the bar measures to decide how many crumbs fit. */
+.breadcrumbs:has(ol:empty) { visibility: hidden; height: 0; margin-block: 0; padding-block: 0; border-block: 0; overflow: hidden; }

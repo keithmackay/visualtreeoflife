@@ -4,8 +4,6 @@
   "compatibility_date": "2026-12-01",
   "assets": { "directory": "./dist" },
   "workers_dev": true,
-  "routes": [
-    { "pattern": "visualtreeoflife.org", "custom_domain": true },
-    { "pattern": "www.visualtreeoflife.org", "custom_domain": true }
-  ]
+  // www is served by the redirect Worker in redirect-www/, which sends it here.
+  "routes": [{ "pattern": "visualtreeoflife.org", "custom_domain": true }]
 }

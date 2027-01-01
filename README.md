@@ -37,6 +37,8 @@ npm run snapshot   # rewrites public/snapshot.json (about 900 requests, a minute
 npm run deploy     # builds and publishes to Cloudflare (visualtreeoflife.org)
 ```
 
+`www.visualtreeoflife.org` redirects to the bare domain through a one-line Worker in `redirect-www/` (`npm run deploy:www`, only needed if that file changes).
+
 ## How it is built
 
 See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).

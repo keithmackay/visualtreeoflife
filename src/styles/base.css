@@ -108,6 +108,14 @@ input {
   position: relative;
   min-width: 0;
   min-height: 0;
+  /* Row 1 is for bars that sit above the tree (the breadcrumbs); the tree and its overlay share row 2. */
+  display: grid;
+  grid-template: auto minmax(0, 1fr) / minmax(0, 1fr);
+}
+
+.stage > svg,
+.stage > .overlay {
+  grid-area: 2 / 1;
 }
 
 .stage svg {
@@ -241,6 +249,11 @@ input {
   display: flex;
   flex-direction: column;
   gap: 16px;
+}
+
+/* The taxon's own card leads, whatever order the features install in. */
+.side > .info {
+  order: -1;
 }
 
 .side:empty {

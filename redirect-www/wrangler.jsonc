@@ -1,0 +1,8 @@
+{
+  // A one-line Worker on www that redirects to the bare domain. Deploy: npm run deploy:www
+  "name": "visualtreeoflife-www",
+  "main": "index.js",
+  "compatibility_date": "2026-12-01",
+  "workers_dev": false,
+  "routes": [{ "pattern": "www.visualtreeoflife.org", "custom_domain": true }]
+}

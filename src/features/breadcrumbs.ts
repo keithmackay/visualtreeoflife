@@ -10,7 +10,9 @@ export function collapseLineage<T>(items: T[], max: number): { visible: Array<T 
 export function install(app: App): void {
   const bar = document.createElement('nav');
   bar.className = 'breadcrumbs'; bar.setAttribute('aria-label', 'Lineage');
-  const list = document.createElement('ol'); bar.append(list); app.ui.overlay.append(bar);
+  const list = document.createElement('ol'); bar.append(list); 
+  // In the stage's own row above the tree, so it never covers the top branches.
+  (app.ui.svg.parentElement ?? app.ui.overlay).prepend(bar);
   let menu: HTMLUListElement | null = null;
   let current: TreeNode | null = null;
   const closeMenu = (): void => { menu?.remove(); menu = null; };
