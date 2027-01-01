@@ -53,8 +53,10 @@ const flush = async () => {
 function fakeApp(): App & { svg: SVGSVGElement } {
   document.body.innerHTML = `
     <header class="toolbar"><span class="spacer"></span></header>
-    <svg></svg><div class="overlay"></div><aside class="side"></aside>`;
+    <svg><g class="layers-below"></g><g class="nodes"></g><g class="layers-above"></g></svg>
+    <div class="overlay"></div><aside class="side"></aside>`;
   const svg = document.querySelector('svg')!;
+  const layerOf = (name: string) => svg.querySelector(`.${name}`)!;
   const bus = new Bus();
   const model = new TreeModel(source);
   let positions = new Map<string, { x: number; y: number }>();
@@ -68,7 +70,7 @@ function fakeApp(): App & { svg: SVGSVGElement } {
         const g = document.createElementNS('http://www.w3.org/2000/svg', 'g');
         g.setAttribute('class', 'node');
         g.dataset.id = node.taxon.id;
-        svg.append(g);
+        layerOf('nodes').append(g);
         if (node.expanded) node.children.forEach((child) => walk(child, depth + 1));
       };
       walk(model.root, 0);
@@ -76,12 +78,14 @@ function fakeApp(): App & { svg: SVGSVGElement } {
     }),
     positionOf: (node: TreeNode) => positions.get(node.taxon.id),
     elementOf: (node: TreeNode) => svg.querySelector<SVGGElement>(`g.node[data-id="${node.taxon.id}"]`),
-    addLayer: (name: string) => {
+    // As TreeView.addLayer(name, where): 'below' goes under the nodes, 'above' over them.
+    addLayer: (name: string, where: 'below' | 'above' = 'above') => {
       const g = document.createElementNS('http://www.w3.org/2000/svg', 'g');
       g.setAttribute('class', `layer layer-${name}`);
-      svg.append(g);
+      layerOf(where === 'below' ? 'layers-below' : 'layers-above').append(g);
       return g;
     },
+    duration: 0,
     fit: vi.fn(),
     centerOn: vi.fn(),
     transform: zoomIdentity,
@@ -230,6 +234,30 @@ describe('relate feature', () => {
     expect(app.ui.side.querySelector('.relate-card')).not.toBeNull();
     expect(app.view.positionOf(app.model.get('chicken')!)).toBeDefined();
     expect(location.hash).toBe('#relate=whale,hippo&t=chicken');
+  });
+
+  it('puts the route under the tree and its marker and label over it', async () => {
+    const app = await start('#relate=whale,hippo');
+    expect(app.svg.querySelector('.layers-below > .layer-relate')).not.toBeNull();
+    expect(app.svg.querySelector('.layers-above > .layer-relate-top')).not.toBeNull();
+  });
+
+  it('while travelling, draws only the animated route, then the finished path once skipped', async () => {
+    vi.stubGlobal('matchMedia', (query: string) => ({ matches: false, media: query }));
+    const app = await start('#relate=whale,hippo');
+    // The journey lets the tree settle (view.duration + 300 ms) before it sets off.
+    await new Promise((resolve) => setTimeout(resolve, 400));
+    const layer = app.svg.querySelector('.layer-relate')!;
+    expect(layer.querySelectorAll('path.relate-route')).toHaveLength(1);
+    expect(layer.querySelectorAll('path.relate-edge')).toHaveLength(0);
+    expect(app.svg.querySelector('.relate-marker')).not.toBeNull();
+    expect(app.ui.side.querySelector('.relate-card')).toBeNull();
+
+    app.ui.overlay.querySelector<HTMLButtonElement>('.relate-skip')!.click();
+    expect(layer.querySelectorAll('path.relate-route')).toHaveLength(0);
+    expect(layer.querySelectorAll('path.relate-edge')).toHaveLength(2);
+    expect(app.svg.querySelector('.relate-marker')).toBeNull();
+    expect(app.ui.side.querySelector('.relate-card')).not.toBeNull();
   });
 
   it('plays a pair typed into the address bar later', async () => {
