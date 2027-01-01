@@ -1,0 +1,16 @@
+/* Steampunk: brass, copper and oiled leather. Starter palette; the full skin builds on it. */
+:root[data-theme='steampunk'] {
+  --bg: #1d1712;
+  --surface: #2a2119;
+  --ink: #ecd9b0;
+  --ink-muted: #a58f68;
+  --line: #8a6a3a;
+  --accent: #d98a3d;
+  --node-fill: #3a2c1c;
+  --node-stroke: #c9a15a;
+  --extinct: #6f6455;
+  --threatened: #e0632e;
+  --font-display: 'Copperplate', 'Copperplate Gothic Light', Georgia, serif;
+  --font-body: Georgia, 'Times New Roman', serif;
+  --radius: 3px;
+}

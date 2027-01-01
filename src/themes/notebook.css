@@ -1,0 +1,16 @@
+/* Late 19th-century explorer's notebook: ink on aged paper. Starter palette; the full skin builds on it. */
+:root[data-theme='notebook'] {
+  --bg: #efe4cc;
+  --surface: #f6eedb;
+  --ink: #2e2415;
+  --ink-muted: #7a684a;
+  --line: #8a7353;
+  --accent: #8c2f1b;
+  --node-fill: #f6eedb;
+  --node-stroke: #3b2d1a;
+  --extinct: #8b8069;
+  --threatened: #b4541f;
+  --font-display: 'Iowan Old Style', 'Palatino Linotype', Palatino, 'Book Antiqua', Georgia, serif;
+  --font-body: 'Iowan Old Style', 'Palatino Linotype', Palatino, Georgia, serif;
+  --radius: 2px;
+}

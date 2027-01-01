@@ -1,0 +1,366 @@
+/*
+ * Structure and the design tokens every skin sets. Colours and fonts come only from these tokens:
+ *   --bg --surface --ink --ink-muted --line --accent --node-fill --node-stroke --extinct --threatened
+ *   --font-display --font-body --radius
+ * A skin (src/themes/<id>.css) may add its own rules under :root[data-theme='<id>'].
+ */
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  height: 100%;
+  margin: 0;
+}
+
+body {
+  background: var(--bg);
+  color: var(--ink);
+  font-family: var(--font-body);
+  font-size: 15px;
+  line-height: 1.45;
+  overflow: hidden;
+  transition:
+    background-color 0.4s,
+    color 0.4s;
+}
+
+#app {
+  display: grid;
+  grid-template: 'toolbar toolbar' auto 'stage side' 1fr / 1fr auto;
+  height: 100%;
+}
+
+/* Toolbar */
+.toolbar {
+  grid-area: toolbar;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 8px 16px;
+  background: var(--surface);
+  border-bottom: 1px solid var(--line);
+  z-index: 2;
+  flex-wrap: wrap;
+}
+
+.brand {
+  font-family: var(--font-display);
+  font-size: 20px;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  margin: 0 8px 0 0;
+}
+
+.toolbar .spacer {
+  flex: 1;
+}
+
+button,
+select,
+input {
+  font: inherit;
+  color: inherit;
+}
+
+.toolbar button,
+.toolbar select,
+.toolbar input {
+  background: var(--bg);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  padding: 5px 10px;
+  min-height: 32px;
+}
+
+.toolbar button {
+  cursor: pointer;
+}
+
+.toolbar button:hover {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+
+:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.theme-picker {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--ink-muted);
+}
+
+.zoom-controls {
+  display: inline-flex;
+  gap: 4px;
+}
+
+/* Stage */
+.stage {
+  grid-area: stage;
+  position: relative;
+  min-width: 0;
+  min-height: 0;
+}
+
+.stage svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+  cursor: grab;
+  touch-action: none;
+}
+
+.stage svg:active {
+  cursor: grabbing;
+}
+
+.overlay {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+
+.overlay > * {
+  pointer-events: auto;
+}
+
+/* Tree */
+.link {
+  fill: none;
+  stroke: var(--line);
+  stroke-width: 1.4px;
+}
+
+.link.extinct,
+.link.more {
+  stroke: var(--extinct);
+  stroke-dasharray: 3 4;
+}
+
+.node {
+  cursor: pointer;
+  outline: none;
+}
+
+.node .dot {
+  fill: var(--node-fill);
+  stroke: var(--node-stroke);
+  stroke-width: 1.6px;
+  transition: fill 0.2s;
+}
+
+/* A taxon with more to open is filled; an open one or a leaf is hollow. */
+.node:not(.leaf):not(.open):not(.more) .dot {
+  fill: var(--node-stroke);
+}
+
+.node .halo {
+  fill: var(--accent);
+  opacity: 0;
+  transition: opacity 0.2s;
+}
+
+.node:hover .halo,
+.node:focus-visible .halo {
+  opacity: 0.18;
+}
+
+.node.selected .halo {
+  opacity: 0.32;
+}
+
+.node text {
+  fill: var(--ink);
+  font-size: 13px;
+  paint-order: stroke;
+  stroke: var(--bg);
+  stroke-width: 4px;
+  stroke-linejoin: round;
+}
+
+.node.binomial .name {
+  font-style: italic;
+}
+
+.node .count {
+  fill: var(--ink-muted);
+  font-size: 11px;
+  font-style: normal;
+}
+
+.node.extinct .dot {
+  stroke: var(--extinct);
+  stroke-dasharray: 2 2;
+}
+
+.node.extinct:not(.leaf):not(.open) .dot {
+  fill: var(--extinct);
+}
+
+.node.extinct text {
+  fill: var(--extinct);
+}
+
+.node.more .dot {
+  fill: var(--bg);
+  stroke: var(--extinct);
+}
+
+.node.more text {
+  fill: var(--ink-muted);
+  font-style: italic;
+}
+
+.node.loading .dot {
+  animation: pulse 0.8s ease-in-out infinite alternate;
+}
+
+@keyframes pulse {
+  to {
+    stroke-width: 5px;
+    stroke-opacity: 0.4;
+  }
+}
+
+/* Side column */
+.side {
+  grid-area: side;
+  width: min(340px, 90vw);
+  overflow-y: auto;
+  background: var(--surface);
+  border-left: 1px solid var(--line);
+  padding: 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.side:empty {
+  display: none;
+}
+
+.info h2 {
+  font-family: var(--font-display);
+  font-size: 22px;
+  line-height: 1.2;
+  margin: 0;
+}
+
+.info .binomial {
+  font-style: italic;
+}
+
+.info .rank {
+  color: var(--ink-muted);
+  font-size: 12px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.info .common {
+  color: var(--ink-muted);
+  margin: 2px 0 0;
+}
+
+.info img {
+  display: block;
+  width: 100%;
+  max-height: 220px;
+  object-fit: cover;
+  border-radius: var(--radius);
+  border: 1px solid var(--line);
+  margin: 12px 0;
+}
+
+.info .facts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 10px 0;
+  padding: 0;
+  list-style: none;
+}
+
+.info .facts li {
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  font-size: 12px;
+  padding: 2px 10px;
+}
+
+.info .facts .status-extinct {
+  border-color: var(--extinct);
+  color: var(--extinct);
+}
+
+.info .lineage {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 4px;
+  margin: 12px 0 0;
+  padding: 0;
+  list-style: none;
+  font-size: 12px;
+}
+
+.info .lineage li:not(:last-child)::after {
+  content: '›';
+  color: var(--ink-muted);
+  margin-left: 4px;
+}
+
+.info .lineage button {
+  background: none;
+  border: 0;
+  padding: 0;
+  cursor: pointer;
+  color: var(--accent);
+}
+
+.info a {
+  color: var(--accent);
+}
+
+.info .hint {
+  color: var(--ink-muted);
+}
+
+.notice {
+  position: absolute;
+  left: 50%;
+  bottom: 24px;
+  transform: translateX(-50%);
+  background: var(--surface);
+  border: 1px solid var(--threatened);
+  border-radius: var(--radius);
+  padding: 8px 14px;
+  max-width: 80%;
+}
+
+@media (max-width: 760px) {
+  #app {
+    grid-template: 'toolbar' auto 'stage' 1fr 'side' auto / 1fr;
+  }
+
+  .side {
+    width: auto;
+    max-height: 42vh;
+    border-left: 0;
+    border-top: 1px solid var(--line);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  * {
+    animation: none !important;
+    transition: none !important;
+  }
+}

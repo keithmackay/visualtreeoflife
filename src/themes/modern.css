@@ -1,0 +1,16 @@
+/* Clean modern science: white space, one accent, quiet type. Starter palette; the full skin builds on it. */
+:root[data-theme='modern'] {
+  --bg: #fbfcfd;
+  --surface: #ffffff;
+  --ink: #14202b;
+  --ink-muted: #627384;
+  --line: #c3ced8;
+  --accent: #0b7285;
+  --node-fill: #ffffff;
+  --node-stroke: #0b7285;
+  --extinct: #9aa5b1;
+  --threatened: #d9480f;
+  --font-display: 'Avenir Next', 'Segoe UI', system-ui, -apple-system, sans-serif;
+  --font-body: 'Avenir Next', 'Segoe UI', system-ui, -apple-system, sans-serif;
+  --radius: 8px;
+}

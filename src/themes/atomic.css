@@ -1,0 +1,16 @@
+/* A 1950s view of the future: atomic-age teal, tangerine and cream. Starter palette; the full skin builds on it. */
+:root[data-theme='atomic'] {
+  --bg: #f3ead7;
+  --surface: #fff8e8;
+  --ink: #1f3a3d;
+  --ink-muted: #5d7b7c;
+  --line: #3e8e8a;
+  --accent: #e8642c;
+  --node-fill: #fff8e8;
+  --node-stroke: #1f6f6b;
+  --extinct: #a9a08c;
+  --threatened: #d63a2f;
+  --font-display: 'Futura', 'Century Gothic', 'Trebuchet MS', sans-serif;
+  --font-body: 'Futura', 'Century Gothic', 'Trebuchet MS', sans-serif;
+  --radius: 14px;
+}
