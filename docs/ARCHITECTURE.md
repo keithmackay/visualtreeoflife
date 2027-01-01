@@ -7,8 +7,8 @@ A static single-page app: Vite, TypeScript, D3 (SVG), no UI framework. All data 
 | Source | Used for | Notes |
 | --- | --- | --- |
 | Catalogue of Life, via `https://api.checklistbank.org/dataset/3LR` (`3LR` = latest release) | The taxonomy: names, ranks, children, lineage, species counts, extinct flag | CORS open. `GET /tree` (roots), `/tree/{id}/children?offset&limit`, `/tree/{id}` (lineage, self first), `/taxon/{id}`, `/taxon/{id}/info` (vernacular names, distributions), `/nameusage/search?q=`. Tree entries mark extinct taxa with a leading `†` in `labelHtml`; `/taxon/{id}` has `extinct: true`. |
-| Wikipedia REST (`/api/rest_v1/page/summary/{title}`) | Picture, summary | CORS open. |
-| iNaturalist (`https://api.inaturalist.org/v1/taxa?q=`) | Photo with licence, common name, IUCN conservation status | CORS open. |
+| Wikipedia REST (`/api/rest_v1/page/summary/{title}`) | Summary, and a picture when iNaturalist has none that may be shown | CORS open. Only articles about the taxon count, and only pictures on Wikimedia Commons (`enrich.ts`). |
+| iNaturalist (`https://api.inaturalist.org/v1/taxa?q=`) | Photo with licence, common name, IUCN conservation status | CORS open. Photos with no open licence are not shown; namesakes of another level or kingdom are skipped. |
 
 `src/data/col.ts` is the only module that knows the Catalogue of Life's URLs. Every answer is cached for the session (`cached`).
 
@@ -17,7 +17,7 @@ A static single-page app: Vite, TypeScript, D3 (SVG), no UI framework. All data 
 ```
 src/main.ts            builds the page frame, model and view, then installs every feature
 src/types.ts           Taxon, TreeNode, TaxonSource, App, Feature
-src/bus.ts             typed events: hover, select, rendered, theme
+src/bus.ts             typed events: hover, select, rendered, answer, theme
 src/data/col.ts        Catalogue of Life client (TaxonSource)
 src/data/snapshot.ts   withSnapshot(source): answers the upper tree from public/snapshot.json, the rest live
 src/data/enrich.ts     enrich(taxon) → picture, common name, summary, conservation status
@@ -45,7 +45,7 @@ Drawn nodes are `g.node[data-id="<taxon id>"]` with classes `rank-<rank>`, `exti
 
 ## Phone layout
 
-`src/features/phone.ts` handles screens up to 760 px wide: `#app[data-view='tree' | 'card']` shows either the stage or the side column full-screen, switched by `.view-tabs` at the foot, and the toolbar shows only the brand, the search and a Menu button (`.toolbar.menu-open` unfolds the rest). A feature needs nothing special: its toolbar controls fold into the menu and its side panels appear on the card tab.
+`src/features/phone.ts` handles screens up to 760 px wide: `#app[data-view='tree' | 'card']` shows either the stage or the side column full-screen, switched by `.view-tabs` at the foot, and the toolbar shows only the brand, the search and a Menu button (`.toolbar.menu-open` unfolds the rest). A feature needs nothing special: its toolbar controls fold into the menu and its side panels appear on the card tab. The exception is an `answer` event (from "How are they related?"), which the phone layout also shows over the tree, and which takes the card tab until another taxon is picked.
 
 ## Skins
 

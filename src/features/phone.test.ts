@@ -20,10 +20,11 @@ function setup(isPhone = true) {
   const bus = new Bus();
   const root = node('Life');
   const centerOn = vi.fn();
+  const fit = vi.fn();
   const app = {
     bus,
     model: { root },
-    view: { centerOn },
+    view: { centerOn, fit },
     ui: {
       toolbar: frame.querySelector('.toolbar'),
       side: frame.querySelector('.side'),
@@ -33,7 +34,7 @@ function setup(isPhone = true) {
   } as unknown as App;
   install(app);
   const [treeTab, cardTab] = [...frame.querySelectorAll<HTMLButtonElement>('.view-tabs button')];
-  return { frame, bus, root, centerOn, treeTab: treeTab!, cardTab: cardTab! };
+  return { frame, bus, root, centerOn, fit, treeTab: treeTab!, cardTab: cardTab! };
 }
 
 describe('phone layout', () => {
@@ -68,6 +69,50 @@ describe('phone layout', () => {
     centerOn.mockClear();
     treeTab.click();
     expect(centerOn).toHaveBeenCalledWith(dodo, { duration: 0 });
+  });
+
+  describe('the answer to "How are they related?"', () => {
+    const title = 'How they’re related';
+    const note = (frame: HTMLElement) => frame.querySelector<HTMLElement>('.phone-answer')!;
+
+    it('shows over the tree, takes the card tab, and leads to the card', () => {
+      const { frame, bus, cardTab, treeTab, fit } = setup();
+      bus.emit('select', node('Chordata'));
+      bus.emit('answer', { title, text: 'They share the phylum Mollusca.' });
+      expect(note(frame).hidden).toBe(false);
+      expect(note(frame).textContent).toContain('They share the phylum Mollusca.');
+      expect(cardTab.textContent).toContain(title);
+      expect(cardTab.classList.contains('has-news')).toBe(true);
+      expect(frame.classList.contains('has-answer')).toBe(true);
+      note(frame).querySelector('button')!.click();
+      expect(frame.dataset.view).toBe('card');
+      treeTab.click();
+      expect(fit).toHaveBeenCalled();
+    });
+
+    it('takes better wording without coming back once closed', () => {
+      const { frame, bus } = setup();
+      bus.emit('answer', { title, text: 'Whale and Hippo' });
+      note(frame).querySelectorAll('button')[1]!.click();
+      bus.emit('answer', { title, text: 'The blue whale and the hippopotamus' });
+      expect(note(frame).hidden).toBe(true);
+      expect(note(frame).textContent).toContain('The blue whale');
+    });
+
+    it('gives way to the next taxon picked, and to being cleared', () => {
+      const { frame, bus, cardTab } = setup();
+      bus.emit('answer', { title, text: 'x' });
+      bus.emit('select', node('Chordata'));
+      expect(note(frame).hidden).toBe(true);
+      expect(cardTab.textContent).toContain('Chordata');
+      expect(frame.classList.contains('has-answer')).toBe(false);
+      bus.emit('answer', null);
+      bus.emit('answer', { title, text: 'y' });
+      expect(note(frame).hidden).toBe(false);
+      bus.emit('answer', null);
+      expect(note(frame).hidden).toBe(true);
+      expect(cardTab.textContent).toContain('Chordata');
+    });
   });
 
   it('folds the toolbar behind a Menu button that closes once something is chosen, but not on zoom', () => {

@@ -6,7 +6,8 @@ import type { TreeView } from '../tree/view';
 import type { App, Taxon, TaxonSource, TreeNode } from '../types';
 import { install } from './relate';
 
-vi.mock('../data/enrich', () => ({
+vi.mock('../data/enrich', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../data/enrich')>()),
   enrich: async (taxon: Taxon) => (taxon.id === 'artiodactyla' ? { commonName: 'Even-toed ungulate' } : {}),
 }));
 
@@ -159,6 +160,34 @@ describe('relate feature', () => {
     expect(card.textContent).toContain('2 steps');
     expect(card.querySelector('.relate-ladder .split')).not.toBeNull();
     expect(location.hash).toBe('#relate=whale,hippo');
+  });
+
+  it('tells the answer in words, again with common names, and takes it back on Clear', async () => {
+    history.replaceState(null, '', '#relate=whale,hippo');
+    const app = fakeApp();
+    const told: (string | undefined)[] = [];
+    app.bus.on('answer', (found) => told.push(found?.text));
+    install(app);
+    await app.model.expand(app.model.root);
+    app.view.render();
+    await flush();
+    const words = told.filter(Boolean);
+    expect(words[0]).toContain('Whale and Hippo share the order Artiodactyla');
+    expect(words.at(-1)).toContain('share the group even-toed ungulates');
+    [...app.ui.side.querySelectorAll('button')].find((b) => b.textContent === 'Clear')!.click();
+    expect(told.at(-1)).toBeUndefined();
+  });
+
+  it('refuses an example the Catalogue does not list, rather than compare the nearest name', async () => {
+    const near = { usage: { id: 'sole', name: { scientificName: 'Glyptocephalus zachirus', rank: 'species' } } };
+    const fresh = fakeApp();
+    Object.assign(fresh.source, { fetchJson: async () => ({ result: [near] }) });
+    install(fresh);
+    const panel = fresh.ui.overlay.querySelector<HTMLElement>('.relate-panel')!;
+    [...panel.querySelectorAll('button')].find((b) => b.textContent === 'dodo and pigeon')!.click();
+    await flush();
+    expect(panel.querySelector('.relate-status')!.textContent).toContain('lists no');
+    expect(fresh.ui.side.querySelector('.relate-card')).toBeNull();
   });
 
   it('keeps the path through re-renders and hides links that leave the view', async () => {
