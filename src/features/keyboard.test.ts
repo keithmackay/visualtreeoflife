@@ -13,7 +13,7 @@ describe('keyboard tree order', () => {
     root.children = [a, b]; a.children = [c];
     expect(visibleNodes(root).map((x) => x.taxon.id)).toEqual(['root', 'a', 'c', 'b']);
     expect(nextVisible(root, a, 'next')?.taxon.id).toBe('b');
-    expect(nextVisible(root, c, 'next')?.taxon.id).toBe('b');
+    expect(nextVisible(root, c, 'next')).toBeUndefined();
     expect(nextVisible(root, b, 'previous')?.taxon.id).toBe('a');
   });
 
