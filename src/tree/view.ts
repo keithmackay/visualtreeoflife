@@ -229,6 +229,14 @@ export class TreeView {
       .call(this.zoomer.transform, target);
   }
 
+  /** Pans so a layout point sits at the centre of the stage. */
+  panTo(point: Point, options: { duration?: number } = {}): void {
+    const { width, height } = this.size();
+    const k = this.transform.k;
+    const target = zoomIdentity.translate(width / 2 - point.x * k, height / 2 - point.y * k).scale(k);
+    this.svg.transition().duration(options.duration ?? this.duration).call(this.zoomer.transform, target);
+  }
+
   zoomBy(factor: number): void {
     this.svg.transition().duration(this.duration).call(this.zoomer.scaleBy, factor);
   }
