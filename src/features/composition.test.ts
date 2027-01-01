@@ -108,6 +108,16 @@ describe('rankGloss', () => {
   });
 });
 
+describe('feature registration', () => {
+  it('is found by the loader main.ts uses and exports install', () => {
+    const found = import.meta.glob('./*.ts', { eager: true }) as Record<
+      string,
+      { install?: unknown }
+    >;
+    expect(typeof found['./composition.ts']?.install).toBe('function');
+  });
+});
+
 describe('selectChild', () => {
   const kid = (id: string, parentId: string): Taxon => ({ ...t(id, 1), parentId });
 
