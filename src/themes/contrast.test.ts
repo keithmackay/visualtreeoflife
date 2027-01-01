@@ -1,8 +1,7 @@
+import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { contrast, readTokens } from './contrast';
 import { THEMES } from './index';
-
-const sheets = import.meta.glob<string>('./*.css', { query: '?raw', import: 'default', eager: true });
 
 describe('contrast', () => {
   it('measures the WCAG ratio', () => {
@@ -12,7 +11,7 @@ describe('contrast', () => {
 });
 
 describe.each(THEMES)('skin $id', ({ id }) => {
-  const tokens = readTokens(sheets[`./${id}.css`] ?? '', id);
+  const tokens = readTokens(readFileSync(`src/themes/${id}.css`, 'utf8'), id);
 
   it('sets every design token', () => {
     for (const token of [
