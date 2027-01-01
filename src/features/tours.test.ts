@@ -4,6 +4,13 @@ import type { App } from '../types';
 import { REMARKABLE, TOURS, type Tour } from './tours/data';
 import { createTours, resolveTaxonId } from './tours';
 
+describe('feature registration', () => {
+  it('is found by the glob main.ts uses to install every feature', () => {
+    const features = import.meta.glob<{ install?: unknown }>('./*.ts', { eager: true });
+    expect(typeof features['./tours.ts']?.install).toBe('function');
+  });
+});
+
 /** A Catalogue of Life search answer with the given (id, name, rank) hits. */
 const answer = (...hits: [string, string, string][]) => ({
   result: hits.map(([id, name, rank]) => ({
