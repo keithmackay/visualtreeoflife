@@ -1,12 +1,16 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { Bus } from '../bus';
 import type { Enrichment } from '../data/enrich';
 import type { App, Taxon, TreeNode } from '../types';
 
 let answer: Promise<Enrichment>;
+const asked: string[] = [];
 vi.mock('../data/enrich', async (importOriginal) => ({
   ...(await importOriginal<typeof import('../data/enrich')>()),
-  enrich: () => answer,
+  enrich: (t: Taxon) => {
+    asked.push(t.id);
+    return answer;
+  },
 }));
 
 const { install } = await import('./info-panel');
@@ -21,7 +25,7 @@ const taxon = (over: Partial<Taxon> = {}): Taxon => ({
   ...over,
 });
 
-function setup(t: Taxon) {
+function setup(t: Taxon, select = true) {
   const root = { taxon: taxon({ id: 'root', name: 'Life', rank: 'root' }), children: [] } as unknown as TreeNode;
   const node = { taxon: t, children: [] } as unknown as TreeNode;
   const side = document.createElement('div');
@@ -33,11 +37,12 @@ function setup(t: Taxon) {
     select: () => {},
   } as unknown as App;
   install(app);
-  bus.emit('select', node);
-  return side;
+  if (select) bus.emit('select', node);
+  return Object.assign(side, { bus, node });
 }
 
 beforeEach(() => {
+  asked.length = 0;
   document.body.replaceChildren();
 });
 
@@ -84,5 +89,41 @@ describe('info panel', () => {
     await Promise.resolve();
     expect(side.querySelector<HTMLElement>('.photo')?.hidden).toBe(true);
     expect(side.querySelector<HTMLElement>('.status-badge')?.hidden).toBe(true);
+  });
+
+  describe('hover', () => {
+    beforeEach(() => vi.useFakeTimers());
+    afterEach(() => vi.useRealTimers());
+
+    it('asks for a taxon only after the pointer rests on it, and not when it moves on', () => {
+      answer = new Promise(() => {});
+      const side = setup(taxon(), false);
+      const other = { ...side.node, taxon: taxon({ id: 'o', name: 'Other one' }) } as TreeNode;
+      side.bus.emit('hover', side.node);
+      vi.advanceTimersByTime(50);
+      side.bus.emit('hover', other);
+      vi.advanceTimersByTime(50);
+      expect(asked).toEqual([]);
+      vi.advanceTimersByTime(100);
+      expect(asked).toEqual(['o']);
+    });
+
+    it('does not ask when the pointer leaves before the pause', () => {
+      answer = new Promise(() => {});
+      const side = setup(taxon(), false);
+      side.bus.emit('hover', side.node);
+      vi.advanceTimersByTime(60);
+      side.bus.emit('hover', null);
+      vi.advanceTimersByTime(1000);
+      expect(asked).toEqual([]);
+    });
+
+    it('asks once the pointer rests on a taxon', () => {
+      answer = new Promise(() => {});
+      const side = setup(taxon(), false);
+      side.bus.emit('hover', side.node);
+      vi.advanceTimersByTime(200);
+      expect(asked).toEqual(['t']);
+    });
   });
 });
