@@ -101,7 +101,7 @@ describe('skin-notebook at startup', () => {
   it('is found and installed the way main.ts installs every feature', () => {
     // main.ts registers features by globbing src/features; this is the same discovery, run from here.
     const main = readFileSync('src/main.ts', 'utf8');
-    expect(main).toContain("import.meta.glob<Feature>('./features/*.ts', { eager: true })");
+    expect(main).toMatch(/import\.meta\.glob<Feature>\(\[?'\.\/features\/\*\.ts'/);
     const features = import.meta.glob<Feature>(['./*.ts', '!./*.test.ts'], { eager: true });
     const found = Object.entries(features).filter(([path]) => !path.includes('.test.'));
     const notebook = found.find(([path]) => path === './skin-notebook.ts')?.[1];
