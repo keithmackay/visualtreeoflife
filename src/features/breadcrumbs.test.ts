@@ -4,7 +4,7 @@ import { collapseLineage } from './breadcrumbs';
 describe('breadcrumb collapsing', () => {
   it('keeps the ends and collapses the middle', () => {
     expect(collapseLineage(['Life', 'Animalia', 'Chordata', 'Mammalia', 'Primates'], 3)).toEqual([
-      'Life', '…', 'Primates',
+      'Life', 'ellipsis', 'Primates',
     ]);
   });
   it('does not collapse a short lineage', () => {

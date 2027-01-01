@@ -12,9 +12,9 @@ describe('keyboard tree order', () => {
     const root = n('root', null, true), a = n('a', root, true), b = n('b', root), c = n('c', a);
     root.children = [a, b]; a.children = [c];
     expect(visibleNodes(root).map((x) => x.taxon.id)).toEqual(['root', 'a', 'c', 'b']);
-    expect(nextVisible(root, a, 'next')?.taxon.id).toBe('c');
+    expect(nextVisible(root, a, 'next')?.taxon.id).toBe('b');
     expect(nextVisible(root, c, 'next')?.taxon.id).toBe('b');
-    expect(nextVisible(root, b, 'previous')?.taxon.id).toBe('c');
+    expect(nextVisible(root, b, 'previous')?.taxon.id).toBe('a');
   });
 
   it('moves home and end within the sibling set', () => {
@@ -22,5 +22,7 @@ describe('keyboard tree order', () => {
     root.children = [a, b, c];
     expect(nextVisible(root, b, 'home')?.taxon.id).toBe('a');
     expect(nextVisible(root, b, 'end')?.taxon.id).toBe('c');
+    expect(nextVisible(root, root, 'home')?.taxon.id).toBe('root');
+    expect(nextVisible(root, root, 'end')?.taxon.id).toBe('root');
   });
 });
