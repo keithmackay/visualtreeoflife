@@ -1,6 +1,8 @@
+import { readFileSync } from 'node:fs';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { Bus } from '../bus';
-import type { App } from '../types';
+import { applyTheme } from '../themes';
+import type { App, Feature } from '../types';
 import { install, roman } from './skin-notebook';
 
 const tick = () => new Promise((resolve) => setTimeout(resolve, 0));
@@ -87,5 +89,35 @@ describe('skin-notebook feature', () => {
     app.bus.emit('theme', 'notebook');
     expect(document.querySelectorAll('#notebook-pen')).toHaveLength(1);
     expect(app.ui.side.querySelector('.notebook-plate')?.textContent).toMatch(/Dodo$/);
+  });
+});
+
+describe('skin-notebook at startup', () => {
+  afterEach(() => {
+    applyTheme('modern');
+    document.body.replaceChildren();
+  });
+
+  it('is found and installed the way main.ts installs every feature', () => {
+    // main.ts registers features by globbing src/features; this is the same discovery, run from here.
+    const main = readFileSync('src/main.ts', 'utf8');
+    expect(main).toContain("import.meta.glob<Feature>('./features/*.ts', { eager: true })");
+    const features = import.meta.glob<Feature>(['./*.ts', '!./*.test.ts'], { eager: true });
+    const found = Object.entries(features).filter(([path]) => !path.includes('.test.'));
+    const notebook = found.find(([path]) => path === './skin-notebook.ts')?.[1];
+    expect(notebook?.install).toBeTypeOf('function');
+
+    const app = fakeApp();
+    applyTheme('notebook', app.bus); // what main.ts does with the stored theme
+    notebook!.install(app);
+    expect(document.querySelector('#notebook-pen')).not.toBeNull();
+    expect(app.ui.svg.classList.contains('notebook-ink')).toBe(true);
+
+    applyTheme('steampunk', app.bus); // the toolbar's look picker
+    expect(document.querySelector('#notebook-pen')).toBeNull();
+    expect(app.ui.svg.classList.contains('notebook-ink')).toBe(false);
+
+    applyTheme('notebook', app.bus);
+    expect(document.querySelectorAll('#notebook-pen')).toHaveLength(1);
   });
 });
