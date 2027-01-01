@@ -1,0 +1,10 @@
+{
+  // Static site on Cloudflare Workers: the built files in dist/ and nothing else.
+  "name": "visualtreeoflife",
+  "compatibility_date": "2026-12-01",
+  "assets": { "directory": "./dist" },
+  "routes": [
+    { "pattern": "visualtreeoflife.org", "custom_domain": true },
+    { "pattern": "www.visualtreeoflife.org", "custom_domain": true }
+  ]
+}

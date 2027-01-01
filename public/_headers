@@ -1,0 +1,7 @@
+# Built assets carry a content hash in their names, so they never change.
+/assets/*
+  Cache-Control: public, max-age=31536000, immutable
+
+# The snapshot is replaced on a deploy: cache it for an hour, then revalidate.
+/snapshot.json
+  Cache-Control: public, max-age=3600, must-revalidate

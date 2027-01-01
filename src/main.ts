@@ -1,6 +1,7 @@
 // Starts the app: builds the page frame, the tree and its data source, then installs every feature in src/features.
 import { Bus } from './bus';
 import { createColSource } from './data/col';
+import { loadSnapshot, withSnapshot } from './data/snapshot';
 import './styles/base.css';
 import { applyTheme, storedTheme, themePicker } from './themes';
 import { TreeModel } from './tree/model';
@@ -27,7 +28,8 @@ const overlay = root.querySelector<HTMLElement>('.overlay')!;
 const svg = root.querySelector<SVGSVGElement>('svg')!;
 
 const bus = new Bus();
-const source = createColSource();
+// The upper levels come from the snapshot shipped with the site; deeper branches from the live API.
+const source = withSnapshot(createColSource(), loadSnapshot);
 const model = new TreeModel(source);
 const view = new TreeView(svg, model, bus);
 

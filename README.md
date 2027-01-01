@@ -28,6 +28,15 @@ npm run typecheck && npm test   # checks
 npm run build                   # static site in dist/
 ```
 
+## Snapshot and deploy
+
+The upper levels of the tree (down to the orders) ship with the site as `public/snapshot.json`, so the first screens load without calling the Catalogue of Life; deeper branches are read live. Refresh it when the Catalogue of Life publishes a release:
+
+```sh
+npm run snapshot   # rewrites public/snapshot.json (about 900 requests, a minute or two)
+npm run deploy     # builds and publishes to Cloudflare (visualtreeoflife.org)
+```
+
 ## How it is built
 
 See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
