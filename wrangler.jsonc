@@ -3,10 +3,9 @@
   "name": "visualtreeoflife",
   "compatibility_date": "2026-12-01",
   "assets": { "directory": "./dist" },
-  "workers_dev": true
-  // Once visualtreeoflife.org is added to this Cloudflare account as a zone, add:
-  // "routes": [
-  //   { "pattern": "visualtreeoflife.org", "custom_domain": true },
-  //   { "pattern": "www.visualtreeoflife.org", "custom_domain": true }
-  // ]
+  "workers_dev": true,
+  "routes": [
+    { "pattern": "visualtreeoflife.org", "custom_domain": true },
+    { "pattern": "www.visualtreeoflife.org", "custom_domain": true }
+  ]
 }
