@@ -7,7 +7,7 @@ describe('disclaimer', () => {
     const side = document.createElement('aside');
     install({ ui: { side } } as unknown as App);
     const note = side.querySelector('.disclaimer');
-    expect(note?.textContent).toContain('derived from the Catalogue of Life (www.catalogueoflife.org)');
+    expect(note?.textContent).toContain('The taxonomy here is derived from the Catalogue of Life (www.catalogueoflife.org)');
     expect(note?.textContent).toContain('Any errors are mine.');
     expect(note?.querySelector('a')?.getAttribute('href')).toBe(SOURCE_URL);
   });

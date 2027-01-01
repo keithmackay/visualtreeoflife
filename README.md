@@ -27,4 +27,4 @@ See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
 
 Data: Catalogue of Life (taxonomy, CC BY 4.0), Wikipedia (summaries and pictures), iNaturalist (photos and conservation status).
 
-All information is derived from the Catalogue of Life (https://www.catalogueoflife.org). Any errors are mine.
+The taxonomy (names, ranks, relationships, species counts, extinct flags) is derived from the Catalogue of Life (https://www.catalogueoflife.org); pictures, descriptions and conservation statuses come from Wikipedia and iNaturalist. Any errors are mine.

@@ -13,9 +13,9 @@ export function install(app: App): void {
   link.rel = 'noopener';
   link.textContent = 'Catalogue of Life';
   note.append(
-    'All information here is derived from the ',
+    'The taxonomy here is derived from the ',
     link,
-    ` (${SOURCE_URL.replace('https://', '')}), with pictures and descriptions from Wikipedia and iNaturalist. Any errors are mine.`,
+    ` (${SOURCE_URL.replace('https://', '')}); pictures, descriptions and conservation statuses come from Wikipedia and iNaturalist. Any errors are mine.`,
   );
   app.ui.side.append(note);
 }
