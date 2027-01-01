@@ -1,0 +1,14 @@
+/* Sits at the foot of the side column whatever order the features install in. */
+.disclaimer {
+  order: 99;
+  margin-top: auto;
+  padding-top: 12px;
+  border-top: 1px solid var(--line);
+  color: var(--ink-muted);
+  font-size: 12px;
+  line-height: 1.4;
+}
+
+.disclaimer a {
+  color: var(--accent);
+}

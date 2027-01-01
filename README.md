@@ -26,3 +26,5 @@ npm run build                   # static site in dist/
 See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
 
 Data: Catalogue of Life (taxonomy, CC BY 4.0), Wikipedia (summaries and pictures), iNaturalist (photos and conservation status).
+
+All information is derived from the Catalogue of Life (https://www.catalogueoflife.org). Any errors are mine.
