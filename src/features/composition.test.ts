@@ -110,7 +110,7 @@ describe('rankGloss', () => {
 
 describe('feature registration', () => {
   it('is found by the loader main.ts uses and exports install', () => {
-    const found = import.meta.glob('./*.ts', { eager: true }) as Record<
+    const found = import.meta.glob(['./*.ts', '!./*.test.ts'], { eager: true }) as Record<
       string,
       { install?: unknown }
     >;
