@@ -144,3 +144,37 @@
     animation: none;
   }
 }
+
+/* "Show all N in the tree", under the hits. */
+.search-all {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 6px 10px;
+  border-top: 1px solid var(--line);
+}
+
+.search-all button {
+  cursor: pointer;
+  color: var(--accent);
+}
+
+.search-hint {
+  color: var(--ink-muted);
+  font-size: 11px;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+/* The matches shown together stand out in the tree (shape as well as colour: a ring and bold name). */
+.node.search-hit .halo {
+  opacity: 0.45;
+  stroke: var(--accent);
+  stroke-width: 1.5px;
+}
+
+.node.search-hit .name {
+  font-weight: 700;
+  fill: var(--accent);
+}

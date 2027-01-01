@@ -1,4 +1,5 @@
-// A search box in the toolbar: type a scientific or common name, pick a hit, and the tree opens to it.
+// A search box in the toolbar: type a scientific or common name, then pick one hit or show them all.
+// Either way the tree first closes completely, so only the branches that lead to the matches are open.
 import { searchTaxa, type SearchHit } from '../data/search';
 import type { App } from '../types';
 import './search.css';
@@ -102,8 +103,64 @@ export function install(app: App): void {
         return option;
       }),
     );
+    if (found.length > 1) {
+      // Not an option of the listbox (the arrows skip it): Enter with nothing highlighted does the same.
+      const all = el('li', 'search-all');
+      all.setAttribute('role', 'presentation');
+      const button = el('button', undefined, `Show all ${found.length} in the tree`);
+      button.type = 'button';
+      button.addEventListener('click', (event) => {
+        event.stopPropagation();
+        void showAll(found);
+      });
+      all.append(button, el('span', 'search-hint', 'Enter'));
+      list.append(all);
+    }
     setActive(-1);
     setOpen(true);
+  };
+
+  // The matches shown together are marked in the tree until the next search.
+  let marked = new Set<string>();
+  const mark = (): void => {
+    app.ui.svg?.querySelectorAll<SVGGElement>('g.node').forEach((g) => {
+      g.classList.toggle('search-hit', marked.has(g.getAttribute('data-id') ?? ''));
+    });
+  };
+  const setMarked = (ids: string[]): void => {
+    marked = new Set(ids);
+    mark();
+  };
+  app.bus.on('rendered', mark);
+
+  /** Closes the whole tree, then opens it to every match at once and fits them in view. */
+  const showAll = async (found: SearchHit[]): Promise<void> => {
+    ticket++;
+    clearTimeout(timer);
+    setOpen(false);
+    root.setAttribute('aria-busy', 'true');
+    progress.textContent = `Opening the tree to ${found.length} matches…`;
+    try {
+      const lineages = await Promise.allSettled(found.map((hit) => app.source.lineage(hit.taxon.id)));
+      app.model.collapseAll();
+      const shown: string[] = [];
+      for (const [i, lineage] of lineages.entries()) {
+        if (lineage.status !== 'fulfilled') continue;
+        // Only the path to each match: with every sibling too, several matches make a thicket.
+        app.model.revealPath(lineage.value);
+        shown.push(found[i]!.taxon.id);
+      }
+      app.select(null);
+      setMarked(shown);
+      app.view.render();
+      app.view.fit();
+      const missed = found.length - shown.length;
+      progress.textContent = missed ? `Showing ${shown.length} of ${found.length} matches.` : '';
+    } catch {
+      progress.textContent = 'Could not open the matches.';
+    } finally {
+      root.setAttribute('aria-busy', 'false');
+    }
   };
 
   const run = async (query: string): Promise<void> => {
@@ -123,6 +180,9 @@ export function install(app: App): void {
     root.setAttribute('aria-busy', 'true');
     progress.textContent = `Opening the tree to ${hit.taxon.name}…`;
     try {
+      // Start from a closed tree, so the pick's own line of descent is the only branch open.
+      setMarked([]);
+      app.model.collapseAll();
       await app.focusTaxon(hit.taxon.id);
       progress.textContent = '';
     } catch {
@@ -161,10 +221,12 @@ export function install(app: App): void {
       }
       case 'Enter': {
         const hit = hits[active];
-        if (!list.hidden && hit) {
-          event.preventDefault();
-          void pick(hit);
-        }
+        if (list.hidden || !count) break;
+        event.preventDefault();
+        // A highlighted hit opens alone; with none highlighted, Enter shows every match.
+        if (hit) void pick(hit);
+        else if (count === 1) void pick(hits[0]!);
+        else void showAll(hits);
         break;
       }
       case 'Escape':
@@ -183,7 +245,7 @@ export function install(app: App): void {
   list.addEventListener('mousedown', (event) => event.preventDefault()); // keep focus in the box
   list.addEventListener('click', (event) => {
     const option = (event.target as Element).closest<HTMLElement>('[role="option"]');
-    const hit = option && hits[[...list.children].indexOf(option)];
+    const hit = option && hits[[...list.querySelectorAll('[role="option"]')].indexOf(option)];
     if (hit) void pick(hit);
   });
 

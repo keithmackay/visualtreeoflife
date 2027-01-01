@@ -274,7 +274,7 @@ export class TreeView {
     if (d.more !== undefined || !d.node.expanded) return null;
     const children = d.node.children.map((child) => this.datumOf(child));
     const remaining = this.model.remaining(d.node);
-    if (remaining > 0 && d.node.totalChildren !== undefined) {
+    if (remaining > 0) {
       children.push({ key: `more:${d.node.taxon.id}`, node: d.node, more: remaining });
     }
     return children.length > 0 ? children : null;

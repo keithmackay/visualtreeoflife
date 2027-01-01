@@ -26,9 +26,9 @@ export class TreeModel {
     return this.byId.get(id);
   }
 
-  /** How many of the node's children are not loaded yet. */
+  /** How many of the node's children are not in the tree yet. */
   remaining(node: TreeNode): number {
-    return Math.max(0, (node.totalChildren ?? node.taxon.childCount) - node.fetched);
+    return Math.max(0, (node.totalChildren ?? node.taxon.childCount) - node.children.length);
   }
 
   isLeaf(node: TreeNode): boolean {
@@ -44,6 +44,11 @@ export class TreeModel {
 
   collapse(node: TreeNode): void {
     node.expanded = false;
+  }
+
+  /** Closes every branch, leaving only the root's own children in view. Nothing loaded is forgotten. */
+  collapseAll(): void {
+    for (const node of this.byId.values()) node.expanded = node === this.root;
   }
 
   /** Closes every open branch beside this one, so one line of descent stays in view. */
@@ -82,6 +87,20 @@ export class TreeModel {
     let node = this.root;
     for (const taxon of lineage) {
       await this.expand(node);
+      node.expanded = true;
+      node = this.byId.get(taxon.id) ?? this.adopt(node, taxon);
+    }
+    return node;
+  }
+
+  /**
+   * Opens the tree along a lineage like revealLineage, but adds only the lineage's own taxa: no
+   * siblings are loaded, so several paths can be shown side by side without their whole
+   * neighbourhoods. The siblings stay one "more" away (see remaining).
+   */
+  revealPath(lineage: Taxon[]): TreeNode {
+    let node = this.root;
+    for (const taxon of lineage) {
       node.expanded = true;
       node = this.byId.get(taxon.id) ?? this.adopt(node, taxon);
     }

@@ -12,6 +12,7 @@ My daughter is interested in biology. She turned me onto the [Catalogue of Life]
 - Click a branch to open or close it; the view centres on it. Shift-click keeps the branches beside it open.
 - Drag to pan, scroll or pinch to zoom, **Fit** to see everything that is open.
 - Hover or select a taxon to see its picture, description and line of descent.
+- Search by scientific or common name. Picking a result closes the tree and opens it to that one; **Enter** (or "Show all") closes the tree and opens a path to every match at once.
 - Extinct taxa (†) are drawn dashed and muted.
 - Pick a look: steampunk (the default), explorer's notebook, modern science or '50s future. Your choice is remembered in a cookie.
 - On a phone the tree and the taxon's card each take the whole screen, switched by two tabs at the foot; the other controls fold behind **Menu**.

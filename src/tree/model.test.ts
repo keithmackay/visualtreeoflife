@@ -93,6 +93,37 @@ describe('TreeModel', () => {
     expect(model.get('b')!.expanded).toBe(true);
   });
 
+  it('reveals bare paths without loading siblings, which stay one "more" away', async () => {
+    const source = fakeSource({ life: [taxon('a', undefined, 3)], a: many('a', 3) });
+    const model = new TreeModel(source);
+    await model.expand(model.root);
+    const a = taxon('a', undefined, 3);
+    const leaf = model.revealPath([a, taxon('a-2', 'a')]);
+    expect(source.calls).toEqual(['roots']);
+    expect(model.get('a')!.expanded).toBe(true);
+    expect(model.get('a')!.children.map((c) => c.taxon.id)).toEqual(['a-2']);
+    expect(model.remaining(model.get('a')!)).toBe(2);
+    expect(leaf.taxon.id).toBe('a-2');
+    // Asking for more brings the siblings in, without a second copy of the one already there.
+    await model.loadMore(model.get('a')!);
+    expect(model.get('a')!.children.map((c) => c.taxon.id).sort()).toEqual(['a-0', 'a-1', 'a-2']);
+    expect(model.remaining(model.get('a')!)).toBe(0);
+  });
+
+  it('collapses everything but the root', async () => {
+    const model = new TreeModel(
+      fakeSource({ life: [taxon('a', undefined, 1), taxon('b', undefined, 1)], a: many('a', 1), b: many('b', 1) }),
+    );
+    await model.expand(model.root);
+    await model.expand(model.get('a')!);
+    await model.expand(model.get('b')!);
+    model.collapseAll();
+    expect(model.root.expanded).toBe(true);
+    expect(model.get('a')!.expanded).toBe(false);
+    expect(model.get('b')!.expanded).toBe(false);
+    expect(model.get('a')!.children).toHaveLength(1);
+  });
+
   it('reveals a lineage, adding a taxon that lies beyond the loaded page', async () => {
     const total = PAGE_SIZE + 10;
     const children = many('a', total);

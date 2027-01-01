@@ -38,10 +38,27 @@ function setup(answer?: (url: string) => unknown) {
   const focusTaxon = vi.fn(
     () => new Promise((resolve) => (finishFocus = () => resolve({ taxon: {} }))),
   );
+  const order: string[] = [];
+  const collapseAll = vi.fn(() => void order.push('collapseAll'));
+  const revealPath = vi.fn((lineage: { id: string }[]) => void order.push(`reveal:${lineage.at(-1)?.id}`));
+  const lineage = vi.fn(async (id: string) => {
+    if (id === 'broken') throw new Error('gone');
+    return [{ id: 'root' }, { id }];
+  });
+  const render = vi.fn(() => void order.push('render'));
+  const fit = vi.fn(() => void order.push('fit'));
+  const select = vi.fn();
+  focusTaxon.mockImplementation((...args: unknown[]) => {
+    order.push(`focus:${String(args[0])}`);
+    return new Promise((resolve) => (finishFocus = () => resolve({ taxon: {} })));
+  });
   const app = {
-    source: { fetchJson },
+    source: { fetchJson, lineage },
     bus: new Bus(),
-    ui: { toolbar },
+    model: { collapseAll, revealPath },
+    view: { render, fit },
+    ui: { toolbar, svg: document.createElementNS('http://www.w3.org/2000/svg', 'svg') },
+    select,
     focusTaxon,
   } as unknown as App;
   install(app);
@@ -64,6 +81,9 @@ function setup(answer?: (url: string) => unknown) {
     urls,
     fetchJson,
     focusTaxon,
+    order,
+    select,
+    app,
     finishFocus: () => finishFocus(),
     toolbar,
   };
@@ -256,5 +276,65 @@ describe('search feature', () => {
     await flush();
     expect(s.toolbar.querySelector('.search')?.getAttribute('aria-busy')).toBe('false');
     expect(status.textContent).toBe('');
+  });
+  it('closes the whole tree before opening it to the pick', async () => {
+    const t = setup((url) => (url.includes('PREFIX') ? { result: [hit('1', 'Panthera tigris'), hit('2', 'Panthera leo')] } : { result: [] }));
+    t.type('panthera');
+    await vi.advanceTimersByTimeAsync(250);
+    await flush();
+    t.options()[1]!.click();
+    await flush();
+    expect(t.order).toEqual(['collapseAll', 'focus:2']);
+  });
+
+  it('Enter with nothing highlighted closes the tree and opens every match, fitted in view', async () => {
+    const t = setup((url) =>
+      url.includes('PREFIX') ? { result: [hit('1', 'Panthera tigris'), hit('broken', 'Panthera x'), hit('3', 'Panthera leo')] } : { result: [] },
+    );
+    t.type('panthera');
+    await vi.advanceTimersByTimeAsync(250);
+    await flush();
+    expect(document.querySelector('.search-all button')?.textContent).toBe('Show all 3 in the tree');
+    t.key('Enter');
+    await flush();
+    await flush();
+    // One lineage could not be read: the others are still shown, and the visitor is told.
+    expect(t.order).toEqual(['collapseAll', 'reveal:1', 'reveal:3', 'render', 'fit']);
+    expect(t.focusTaxon).not.toHaveBeenCalled();
+    expect(t.select).toHaveBeenCalledWith(null);
+    expect(t.listbox().hidden).toBe(true);
+    expect(document.querySelector('[role="status"]')?.textContent).toBe('Showing 2 of 3 matches.');
+  });
+
+  it('the "Show all" row does the same, marks the matches in the tree, and is not a listbox option', async () => {
+    const t = setup((url) => (url.includes('PREFIX') ? { result: [hit('1', 'Panthera tigris'), hit('2', 'Panthera leo')] } : { result: [] }));
+    t.type('panthera');
+    await vi.advanceTimersByTimeAsync(250);
+    await flush();
+    expect(t.options()).toHaveLength(2);
+    const svg = t.app.ui.svg;
+    for (const id of ['1', '2', '9']) {
+      const g = document.createElementNS('http://www.w3.org/2000/svg', 'g');
+      g.setAttribute('class', 'node');
+      g.setAttribute('data-id', id);
+      svg.append(g);
+    }
+    document.querySelector<HTMLButtonElement>('.search-all button')!.click();
+    await flush();
+    await flush();
+    expect(t.order).toEqual(['collapseAll', 'reveal:1', 'reveal:2', 'render', 'fit']);
+    t.app.bus.emit('rendered', undefined);
+    expect([...svg.querySelectorAll('.search-hit')].map((g) => g.getAttribute('data-id'))).toEqual(['1', '2']);
+  });
+
+  it('with a single match, Enter opens it', async () => {
+    const t = setup((url) => (url.includes('PREFIX') ? { result: [hit('1', 'Raphus cucullatus')] } : { result: [] }));
+    t.type('raphus');
+    await vi.advanceTimersByTimeAsync(250);
+    await flush();
+    expect(document.querySelector('.search-all')).toBeNull();
+    t.key('Enter');
+    await flush();
+    expect(t.order).toEqual(['collapseAll', 'focus:1']);
   });
 });
