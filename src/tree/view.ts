@@ -221,8 +221,12 @@ export class TreeView {
     if (!p) return;
     const { width, height } = this.size();
     const k = options.scale ?? this.transform.k;
-    const anchor = node.expanded ? 0.36 : 0.5;
-    const target = zoomIdentity.translate(width * anchor - p.x * k, height / 2 - p.y * k).scale(k);
+    // An open node sits left of centre so its children show; on a phone-width tree it goes almost to
+    // the left edge, since one column of children is all that fits beside it. A closed leaf on a narrow
+    // tree sits left of centre too, leaving room for its name.
+    const narrow = width < 600;
+    const x = node.expanded ? (narrow ? 64 : width * 0.36) : width * (narrow ? 0.3 : 0.5);
+    const target = zoomIdentity.translate(x - p.x * k, height / 2 - p.y * k).scale(k);
     this.svg
       .transition()
       .duration(options.duration ?? Math.round(this.duration * 1.5))

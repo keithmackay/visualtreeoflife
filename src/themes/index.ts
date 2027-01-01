@@ -11,36 +11,42 @@ export interface Theme {
 }
 
 export const THEMES: Theme[] = [
-  { id: 'notebook', label: "Explorer's notebook" },
   { id: 'steampunk', label: 'Steampunk' },
+  { id: 'notebook', label: "Explorer's notebook" },
   { id: 'modern', label: 'Modern science' },
   { id: 'atomic', label: "'50s future" },
 ];
 
-const STORAGE_KEY = 'treeoflife.theme';
-const DEFAULT_THEME = 'notebook';
+/** The cookie that holds the look a visitor chose; without it they get the default. */
+export const THEME_COOKIE = 'look';
+export const DEFAULT_THEME = 'steampunk';
+const ONE_YEAR_S = 365 * 24 * 60 * 60;
 
 export function currentTheme(): string {
   return document.documentElement.dataset.theme ?? DEFAULT_THEME;
 }
 
+const known = (id: string | undefined): id is string => THEMES.some((t) => t.id === id);
+
+/** Shows the look for this visit. It is not remembered: see chooseTheme. */
 export function applyTheme(id: string, bus?: Bus): void {
-  const theme = THEMES.some((t) => t.id === id) ? id : DEFAULT_THEME;
+  const theme = known(id) ? id : DEFAULT_THEME;
   document.documentElement.dataset.theme = theme;
-  try {
-    localStorage.setItem(STORAGE_KEY, theme);
-  } catch {
-    // Private windows may refuse storage; the theme still applies for this visit.
-  }
   bus?.emit('theme', theme);
 }
 
+/** The visitor picked a look: show it and remember it in a cookie for a year. */
+export function chooseTheme(id: string, bus?: Bus): void {
+  applyTheme(id, bus);
+  const secure = location.protocol === 'https:' ? '; Secure' : '';
+  document.cookie = `${THEME_COOKIE}=${encodeURIComponent(currentTheme())}; Max-Age=${ONE_YEAR_S}; Path=/; SameSite=Lax${secure}`;
+}
+
+/** The look the visitor chose on an earlier visit, or the default. */
 export function storedTheme(): string {
-  try {
-    return localStorage.getItem(STORAGE_KEY) ?? DEFAULT_THEME;
-  } catch {
-    return DEFAULT_THEME;
-  }
+  const pair = document.cookie.split('; ').find((entry) => entry.startsWith(`${THEME_COOKIE}=`));
+  const id = pair ? decodeURIComponent(pair.slice(THEME_COOKIE.length + 1)) : undefined;
+  return known(id) ? id : DEFAULT_THEME;
 }
 
 /** The picker for the toolbar. */
@@ -58,7 +64,7 @@ export function themePicker(bus: Bus): HTMLElement {
     selectEl.append(option);
   }
   selectEl.value = currentTheme();
-  selectEl.addEventListener('change', () => applyTheme(selectEl.value, bus));
+  selectEl.addEventListener('change', () => chooseTheme(selectEl.value, bus));
   label.append(caption, selectEl);
   return label;
 }

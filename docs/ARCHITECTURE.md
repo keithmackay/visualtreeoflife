@@ -43,7 +43,13 @@ The `App` handle (see `src/types.ts`):
 
 Drawn nodes are `g.node[data-id="<taxon id>"]` with classes `rank-<rank>`, `extinct`, `leaf`, `open`, `loading`, `binomial`, `selected`, `more`; each holds `circle.halo`, `circle.dot` and `text > tspan.name + tspan.count`. Links are `path.link[data-target="<taxon id>"]`, with `extinct`. Features may add their own classes and `data-*` attributes to these elements on the `rendered` event (the view resets `class` on each render, so reapply then).
 
+## Phone layout
+
+`src/features/phone.ts` handles screens up to 760 px wide: `#app[data-view='tree' | 'card']` shows either the stage or the side column full-screen, switched by `.view-tabs` at the foot, and the toolbar shows only the brand, the search and a Menu button (`.toolbar.menu-open` unfolds the rest). A feature needs nothing special: its toolbar controls fold into the menu and its side panels appear on the card tab.
+
 ## Skins
+
+The look a visitor picks is remembered in the `look` cookie for a year (`chooseTheme` in `src/themes/index.ts`); without it they get steampunk.
 
 A skin is `src/themes/<id>.css`: the design tokens under `:root[data-theme='<id>']`, plus any rules of its own scoped the same way. The tokens are listed at the top of `src/styles/base.css`. Colours and fonts anywhere else in the app come only from tokens, so every feature works in every skin. A skin never changes layout metrics the view depends on (row height, column width). Decoration that needs markup (SVG filters, textures) goes in CSS (`background-image`, data URIs) or in `src/themes/<id>.ts`, a feature-style module the skin's task may add under `src/features/skin-<id>.ts`.
 

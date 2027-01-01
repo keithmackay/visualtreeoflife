@@ -4,6 +4,6 @@
   "compatibility_date": "2026-12-01",
   "assets": { "directory": "./dist" },
   "workers_dev": true,
-  // www is served by the redirect Worker in redirect-www/, which sends it here.
+  // www redirects here through a redirect rule in the Cloudflare dashboard.
   "routes": [{ "pattern": "visualtreeoflife.org", "custom_domain": true }]
 }

@@ -13,7 +13,8 @@ My daughter is interested in biology. She turned me onto the [Catalogue of Life]
 - Drag to pan, scroll or pinch to zoom, **Fit** to see everything that is open.
 - Hover or select a taxon to see its picture, description and line of descent.
 - Extinct taxa (†) are drawn dashed and muted.
-- Pick a look: explorer's notebook, steampunk, modern science or '50s future.
+- Pick a look: steampunk (the default), explorer's notebook, modern science or '50s future. Your choice is remembered in a cookie.
+- On a phone the tree and the taxon's card each take the whole screen, switched by two tabs at the foot; the other controls fold behind **Menu**.
 - The address bar holds the selected taxon (`#t=<id>`), so a link opens the tree at that point.
 
 ## Run it
@@ -37,7 +38,7 @@ npm run snapshot   # rewrites public/snapshot.json (about 900 requests, a minute
 npm run deploy     # builds and publishes to Cloudflare (visualtreeoflife.org)
 ```
 
-`www.visualtreeoflife.org` redirects to the bare domain through a one-line Worker in `redirect-www/` (`npm run deploy:www`, only needed if that file changes).
+`www.visualtreeoflife.org` redirects to the bare domain through a redirect rule in the Cloudflare dashboard, not through this repository.
 
 ## How it is built
 
