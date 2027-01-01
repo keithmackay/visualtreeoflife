@@ -1,0 +1,95 @@
+/* Conservation badge, credited photo and loading skeleton for the info panel. */
+.info .status-badge {
+  display: inline-block;
+  margin: 8px 0 0;
+  padding: 2px 10px;
+  border: 1.5px solid var(--threatened);
+  border-radius: var(--radius);
+  color: var(--ink);
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.info .status-badge[hidden] {
+  display: none;
+}
+
+.info .status-badge.status-least-concern,
+.info .status-badge.status-near-threatened {
+  border-color: var(--line);
+  font-weight: 500;
+}
+
+.info .status-badge.status-vulnerable {
+  border-style: solid;
+}
+
+.info .status-badge.status-endangered,
+.info .status-badge.status-critically-endangered {
+  border-style: dashed;
+  background: var(--bg);
+}
+
+.info .status-badge.status-critically-endangered {
+  border-width: 2.5px;
+}
+
+.info .status-badge.status-extinct-in-wild {
+  border-style: dotted;
+  border-width: 2.5px;
+}
+
+.info .status-badge.status-extinct {
+  border-color: var(--extinct);
+  border-style: dashed;
+  color: var(--extinct);
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.info .photo {
+  margin: 12px 0;
+}
+
+.info .photo img {
+  margin: 0;
+}
+
+.info .photo .credit {
+  color: var(--ink-muted);
+  font-size: 11px;
+  margin-top: 4px;
+}
+
+/* Skeleton: reserve the photo's and the summary's room so the panel does not jump. */
+.info .photo.loading {
+  aspect-ratio: 16 / 10;
+  border-radius: var(--radius);
+  background: var(--line);
+  animation: info-skeleton 1.2s ease-in-out infinite alternate;
+}
+
+.info .summary.loading {
+  min-height: 5.5em;
+  border-radius: var(--radius);
+  background: linear-gradient(var(--line), var(--line)) 0 0 / 100% 0.8em no-repeat,
+    linear-gradient(var(--line), var(--line)) 0 1.6em / 90% 0.8em no-repeat,
+    linear-gradient(var(--line), var(--line)) 0 3.2em / 70% 0.8em no-repeat;
+  animation: info-skeleton 1.2s ease-in-out infinite alternate;
+}
+
+@keyframes info-skeleton {
+  from {
+    opacity: 0.4;
+  }
+  to {
+    opacity: 0.9;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .info .photo.loading,
+  .info .summary.loading {
+    animation: none;
+  }
+}

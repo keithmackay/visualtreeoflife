@@ -1,6 +1,7 @@
 // The side panel: what the hovered or selected taxon is, its picture, and its line of descent.
-import { enrich } from '../data/enrich';
+import { conservationLabel, enrich, iucnCode, type Conservation } from '../data/enrich';
 import type { App, TreeNode } from '../types';
+import './info-panel.css';
 
 const numberFormat = new Intl.NumberFormat('en');
 const SPECIES_LEVEL = new Set(['genus', 'subgenus', 'species', 'subspecies', 'variety', 'form']);
@@ -14,6 +15,16 @@ function el<K extends keyof HTMLElementTagNameMap>(
   if (className) element.className = className;
   if (text !== undefined) element.textContent = text;
   return element;
+}
+
+/** The labelled status badge: full words, the IUCN code, and a glyph so it does not rely on colour. */
+function setBadge(badge: HTMLElement, status: Conservation, code?: string): void {
+  const extinct = status === 'extinct';
+  const label = conservationLabel(status);
+  const iucn = code ?? iucnCode(status);
+  badge.className = `status-badge status-${status}`;
+  badge.textContent = `${extinct ? '† ' : ''}${label}${iucn ? ` (${iucn})` : ''}`;
+  badge.hidden = false;
 }
 
 export function install(app: App): void {
@@ -44,7 +55,13 @@ export function install(app: App): void {
     const title = el('h2', SPECIES_LEVEL.has(taxon.rank) ? 'binomial' : undefined, taxon.name);
     panel.append(title);
     const common = el('p', 'common');
-    panel.append(common);
+    const badge = el('p', 'status-badge');
+    badge.hidden = true;
+    const showStatus = (status: Conservation | undefined, code?: string): void => {
+      if (status) setBadge(badge, status, code);
+    };
+    panel.append(common, badge);
+    if (taxon.extinct) showStatus('extinct');
 
     const facts = el('ul', 'facts');
     if (taxon.extinct) facts.append(el('li', 'status-extinct', '† Extinct'));
@@ -54,11 +71,17 @@ export function install(app: App): void {
     if (taxon.authorship) facts.append(el('li', undefined, taxon.authorship));
     panel.append(facts);
 
+    const canEnrich = node !== app.model.root;
+    const figure = el('figure', canEnrich ? 'photo loading' : 'photo');
+    figure.hidden = !canEnrich;
     const image = el('img');
     image.alt = '';
     image.hidden = true;
-    const summary = el('p', 'summary');
-    panel.append(image, summary);
+    const credit = el('figcaption', 'credit');
+    credit.hidden = true;
+    figure.append(image, credit);
+    const summary = el('p', canEnrich ? 'summary loading' : 'summary');
+    panel.append(figure, summary);
 
     const lineage = el('ol', 'lineage');
     lineage.setAttribute('aria-label', 'Lineage');
@@ -87,13 +110,24 @@ export function install(app: App): void {
 
       void enrich(taxon).then((extra) => {
         if (shown !== node) return;
+        figure.classList.remove('loading');
+        summary.classList.remove('loading');
         if (extra.commonName) common.textContent = extra.commonName;
         if (extra.summary) summary.textContent = extra.summary;
+        if (!taxon.extinct || extra.conservation === 'extinct') showStatus(extra.conservation, extra.iucn);
         if (extra.imageUrl) {
           image.src = extra.imageUrl;
           image.alt = extra.commonName ?? taxon.name;
           image.hidden = false;
+          const { imageCredit, imageLicense } = extra;
+          const parts = [imageCredit, imageLicense && !imageCredit?.includes(imageLicense) ? imageLicense : undefined];
+          const line = parts.filter(Boolean).join(' · ');
+          credit.textContent = line ? `Photo: ${line}` : '';
+          credit.hidden = !line;
+        } else {
+          figure.hidden = true;
         }
+        if (!extra.summary) summary.hidden = true;
         if (extra.url) {
           const more = el('a', undefined, 'Read more');
           more.href = extra.url;
