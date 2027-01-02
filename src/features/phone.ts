@@ -17,8 +17,6 @@ export function install(app: App): void {
   if (!frame) return;
   const phone = matchMedia(PHONE_QUERY);
   let selected: TreeNode | null = null;
-  /** A relationship's answer is up and nothing else was picked since: it has the card tab. */
-  let answering = false;
 
   // Tabs: Tree | <taxon>
   const tabs = document.createElement('nav');
@@ -55,53 +53,15 @@ export function install(app: App): void {
     cardTab.classList.remove('has-news');
     if (view === 'tree') {
       // The tree was hidden, so anything centred meanwhile was centred on a guess at its size.
-      requestAnimationFrame(() =>
-        answering ? app.view.fit() : app.view.centerOn(selected ?? app.model.root, { duration: 0 }),
-      );
+      requestAnimationFrame(() => app.view.centerOn(selected ?? app.model.root, { duration: 0 }));
     } else {
       app.ui.side.scrollTop = 0;
-      answer.hidden = true;
     }
   }
-
-  // The answer to "How are they related?" is a card, which a phone hides behind the tree: say it over the
-  // tree too, and give it the card tab, first in the column, until another taxon is picked.
-  const answer = document.createElement('section');
-  answer.className = 'phone-answer';
-  answer.hidden = true;
-  const answerText = document.createElement('p');
-  answerText.setAttribute('role', 'status');
-  const seeAll = document.createElement('button');
-  seeAll.type = 'button';
-  seeAll.textContent = 'See the full answer';
-  seeAll.addEventListener('click', () => show('card'));
-  const dismiss = document.createElement('button');
-  dismiss.type = 'button';
-  dismiss.textContent = 'Close';
-  dismiss.addEventListener('click', () => (answer.hidden = true));
-  answer.append(answerText, seeAll, dismiss);
-  app.ui.overlay.append(answer);
-
-  const setAnswering = (on: boolean): void => {
-    answering = on;
-    frame.classList.toggle('has-answer', on);
-    answer.hidden = !on || frame.dataset.view === 'card';
-  };
-  let known = false;
-  app.bus.on('answer', (found) => {
-    if (found) answerText.textContent = found.text;
-    // Better wording for an answer already given does not bring it back once it was closed or left.
-    if (found && known) return;
-    known = found !== null;
-    setAnswering(known);
-    cardTab.querySelector('.view-tab-label')!.textContent = found ? found.title : cardLabel(selected);
-    if (found && frame.dataset.view === 'tree') cardTab.classList.add('has-news');
-  });
 
   app.bus.on('select', (node) => {
     const changed = node !== selected;
     selected = node;
-    setAnswering(false);
     cardTab.querySelector('.view-tab-label')!.textContent = cardLabel(node);
     // A dot on the card tab says there is something new to read there.
     if (changed && node && frame.dataset.view === 'tree') cardTab.classList.add('has-news');

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { Taxon } from '../types';
-import { conservationFromIucn, conservationLabel, createEnricher, formatLicense, kingdomOf } from './enrich';
+import { conservationFromIucn, conservationLabel, createEnricher, formatLicense, kingdomOf, usablePhoto } from './enrich';
 
 const taxon = (id: string, name: string, extinct = false, rank = 'species'): Taxon => ({
   id,
@@ -36,8 +36,10 @@ const tiger = {
       name: 'Panthera tigris',
       preferred_common_name: 'Tiger',
       default_photo: {
+        id: 42,
         medium_url: 'https://inat/tiger.jpg',
         attribution: '(c) Someone, some rights reserved (CC BY-NC)',
+        attribution_name: 'Someone',
         license_code: 'cc-by-nc',
       },
       conservation_status: { status: 'en' },
@@ -46,12 +48,11 @@ const tiger = {
     },
   ],
 };
-const TIGER_ON_COMMONS = 'https://upload.wikimedia.org/wikipedia/commons/thumb/t/tiger.jpg';
 const wiki = {
   type: 'standard',
   title: 'Tiger',
   extract: 'The tiger is a big cat.',
-  thumbnail: { source: TIGER_ON_COMMONS },
+  thumbnail: { source: 'https://wiki/tiger.jpg' },
   content_urls: { desktop: { page: 'https://en.wikipedia.org/wiki/Tiger' } },
 };
 
@@ -84,45 +85,235 @@ describe('formatLicense', () => {
 
 describe('enrich', () => {
   it('merges iNaturalist and Wikipedia: status and photo from iNaturalist, summary from Wikipedia', async () => {
-    const { fetchJson, urls } = fakeFetch({ 'inaturalist.org': tiger, 'wikipedia.org': wiki });
+    const { fetchJson, urls } = fakeFetch({
+      'inaturalist.org': tiger,
+      'wikipedia.org': wiki,
+    });
     const enrich = createEnricher({ fetchJson, ...instant });
     const result = await enrich(taxon('t', 'Panthera tigris'));
     expect(result).toMatchObject({
       commonName: 'Tiger',
       summary: 'The tiger is a big cat.',
-      imageUrl: 'https://inat/tiger.jpg',
-      imageCredit: '(c) Someone, some rights reserved (CC BY-NC)',
-      imageLicense: 'CC BY-NC',
+      image: {
+        url: 'https://inat/tiger.jpg',
+        creator: 'Someone',
+        licence: 'CC BY-NC',
+        licenceUrl: 'https://creativecommons.org/licenses/by-nc/4.0/',
+        sourceName: 'iNaturalist',
+        sourceUrl: 'https://www.inaturalist.org/photos/42',
+      },
       conservation: 'endangered',
       iucn: 'EN',
     });
     expect(urls.some((u) => u.includes('q=Panthera%20tigris&per_page=30'))).toBe(true);
-    expect(urls.some((u) => u.includes('checklistbank'))).toBe(false);
   });
 
   it('only accepts the result whose name equals the taxon name exactly', async () => {
     const { fetchJson } = fakeFetch({
       'inaturalist.org': {
-        results: [{ name: 'Panthera tigris altaica', conservation_status: { status: 'cr' } }],
+        results: [
+          {
+            name: 'Panthera tigris altaica',
+            conservation_status: { status: 'cr' },
+          },
+        ],
       },
-      'wikipedia.org': wiki,
+      'wikipedia.org': { ...wiki, thumbnail: undefined },
       '/info': { vernacularNames: [] },
     });
-    const enrich = createEnricher({ fetchJson, ...instant });
-    const result = await enrich(taxon('t', 'Panthera tigris'));
+    const result = await createEnricher({ fetchJson, ...instant })(taxon('t', 'Panthera tigris'));
     expect(result.conservation).toBeUndefined();
-    expect(result.imageUrl).toBe(TIGER_ON_COMMONS);
+    expect(result.image).toBeUndefined();
   });
 
-  it("falls back to Wikipedia's picture and marks extinct taxa", async () => {
+  it('marks extinct taxa', async () => {
     const { fetchJson } = fakeFetch({
-      'inaturalist.org': { results: [{ name: 'Raphus cucullatus', extinct: true }] },
-      'wikipedia.org': wiki,
+      'inaturalist.org': {
+        results: [{ name: 'Raphus cucullatus', extinct: true }],
+      },
+      'wikipedia.org': { ...wiki, thumbnail: undefined },
     });
-    const enrich = createEnricher({ fetchJson, ...instant });
-    const result = await enrich(taxon('d', 'Raphus cucullatus'));
-    expect(result.imageUrl).toBe(TIGER_ON_COMMONS);
+    const result = await createEnricher({ fetchJson, ...instant })(taxon('d', 'Raphus cucullatus'));
     expect(result.conservation).toBe('extinct');
+  });
+
+  describe('iNaturalist photo rights', () => {
+    const photo = (id: number, license_code: string | null, extra = {}) => ({
+      id,
+      medium_url: `https://inat/${id}.jpg`,
+      attribution: `(c) Person ${id}`,
+      license_code,
+      ...extra,
+    });
+    const run = async (match: object, more: Answers = {}) => {
+      const f = fakeFetch({
+        'api.inaturalist.org/v1/taxa?': {
+          results: [{ name: 'Panthera tigris', id: 9, ...match }],
+        },
+        'wikipedia.org': { ...wiki, thumbnail: undefined },
+        ...more,
+      });
+      const result = await createEnricher({
+        fetchJson: f.fetchJson,
+        ...instant,
+      })(taxon('t', 'Panthera tigris'));
+      return { result, urls: f.urls };
+    };
+
+    it('refuses an all-rights-reserved default photo and takes the first usable other photo', async () => {
+      const { result, urls } = await run({
+        default_photo: photo(1, null),
+        taxon_photos: [{ photo: photo(1, null) }, { photo: photo(2, 'cc-by-nd') }, { photo: photo(3, 'cc-by-sa') }],
+      });
+      expect(result.image).toMatchObject({
+        url: 'https://inat/3.jpg',
+        creator: '(c) Person 3',
+        licence: 'CC BY-SA',
+        licenceUrl: 'https://creativecommons.org/licenses/by-sa/4.0/',
+        sourceName: 'iNaturalist',
+        sourceUrl: 'https://www.inaturalist.org/photos/3',
+      });
+      expect(urls.filter((u) => u.includes('inaturalist'))).toHaveLength(1);
+    });
+
+    it('asks the taxon itself for more photos when the search answer has none', async () => {
+      const { result, urls } = await run(
+        { default_photo: photo(1, null) },
+        {
+          '/v1/taxa/9': {
+            results: [{ taxon_photos: [{ photo: photo(5, 'cc0') }] }],
+          },
+        },
+      );
+      expect(result.image?.url).toBe('https://inat/5.jpg');
+      expect(result.image?.licence).toBe('CC0');
+      expect(urls.some((u) => u.endsWith('/v1/taxa/9'))).toBe(true);
+    });
+
+    it('asks the taxon when the search answer photos are empty or all refused', async () => {
+      const detail = { '/v1/taxa/9': { results: [{ taxon_photos: [{ photo: photo(6, 'cc-by') }] }] } };
+      for (const taxon_photos of [[], [{ photo: photo(2, null) }]]) {
+        const { result } = await run({ default_photo: photo(1, null), taxon_photos }, detail);
+        expect(result.image?.url).toBe('https://inat/6.jpg');
+      }
+    });
+
+    it('shows no picture when no photo is licensed', async () => {
+      const { result } = await run({
+        default_photo: photo(1, null),
+        taxon_photos: [{ photo: photo(2, 'all-rights-reserved') }],
+      });
+      expect(result.image).toBeUndefined();
+    });
+
+    it('prefers attribution_name for the creator', async () => {
+      const { result } = await run({
+        default_photo: photo(1, 'cc-by', { attribution_name: 'Ada Lovelace' }),
+      });
+      expect(result.image?.creator).toBe('Ada Lovelace');
+    });
+  });
+
+  describe('Wikimedia Commons fallback', () => {
+    const thumb = 'https://upload.wikimedia.org/wikipedia/commons/thumb/a/ab/Tiger%20in%20the_wild.jpg/330px-Tiger.jpg';
+    const commons = (meta: Record<string, string>) => ({
+      query: {
+        pages: {
+          '123': {
+            title: 'File:Tiger in the wild.jpg',
+            imageinfo: [
+              {
+                descriptionurl: 'https://commons.wikimedia.org/wiki/File:Tiger_in_the_wild.jpg',
+                extmetadata: Object.fromEntries(Object.entries(meta).map(([k, v]) => [k, { value: v }])),
+              },
+            ],
+          },
+        },
+      },
+    });
+    const run = async (file: unknown, thumbnail: string | undefined = thumb) => {
+      const f = fakeFetch({
+        'api.inaturalist.org': { results: [] },
+        'wikipedia.org/api/rest_v1': {
+          ...wiki,
+          thumbnail: thumbnail ? { source: thumbnail } : undefined,
+        },
+        'commons.wikimedia.org': file,
+        '/info': { vernacularNames: [] },
+      });
+      const result = await createEnricher({
+        fetchJson: f.fetchJson,
+        ...instant,
+      })(taxon('t', 'Panthera tigris'));
+      return { result, urls: f.urls };
+    };
+
+    it('uses the thumbnail with licence, creator (tags stripped) and file page from Commons', async () => {
+      const { result, urls } = await run(
+        commons({
+          LicenseShortName: 'CC BY-SA 4.0',
+          LicenseUrl: 'https://creativecommons.org/licenses/by-sa/4.0',
+          Artist: '<a href="//commons.wikimedia.org/wiki/User:X">Jane <b>Doe</b></a><script>alert(1)</script> &amp; Co',
+          Credit: 'Own work',
+        }),
+      );
+      expect(result.image).toEqual({
+        url: thumb,
+        creator: 'Jane Doe & Co',
+        licence: 'CC BY-SA 4.0',
+        licenceUrl: 'https://creativecommons.org/licenses/by-sa/4.0',
+        sourceName: 'Wikimedia Commons',
+        sourceUrl: 'https://commons.wikimedia.org/wiki/File:Tiger_in_the_wild.jpg',
+      });
+      const asked = urls.find((u) => u.includes('commons.wikimedia.org'))!;
+      expect(asked).toContain('titles=File%3ATiger%20in%20the_wild.jpg');
+      expect(asked).toContain('iiprop=extmetadata%7Curl');
+      expect(asked).toContain('origin=*');
+    });
+
+    it('falls back to Credit when there is no Artist', async () => {
+      const { result } = await run(commons({ LicenseShortName: 'CC0', Credit: '<i>Own work</i>' }));
+      expect(result.image?.creator).toBe('Own work');
+      expect(result.image?.licenceUrl).toBe('https://creativecommons.org/publicdomain/zero/1.0/');
+    });
+
+    it('refuses a licence that does not allow reuse', async () => {
+      expect((await run(commons({ LicenseShortName: 'CC BY-ND 4.0', Artist: 'X' }))).result.image).toBeUndefined();
+      expect((await run(commons({ Artist: 'X' }))).result.image).toBeUndefined();
+    });
+
+    it('refuses files that are not on Commons, without asking Commons', async () => {
+      const local = 'https://upload.wikimedia.org/wikipedia/en/thumb/a/ab/Logo.png/200px-Logo.png';
+      const { result, urls } = await run(commons({ LicenseShortName: 'CC0' }), local);
+      expect(result.image).toBeUndefined();
+      expect(urls.some((u) => u.includes('commons.wikimedia.org'))).toBe(false);
+    });
+
+    it('refuses when Commons has no such file or fails', async () => {
+      expect((await run({ query: { pages: { '-1': { missing: '' } } } })).result.image).toBeUndefined();
+      expect((await run(new Error('offline'))).result.image).toBeUndefined();
+    });
+
+    it('does not ask Commons when iNaturalist already gave a usable photo', async () => {
+      const f = fakeFetch({
+        'inaturalist.org': tiger,
+        'wikipedia.org': { ...wiki, thumbnail: { source: thumb } },
+      });
+      await createEnricher({ fetchJson: f.fetchJson, ...instant })(taxon('t', 'Panthera tigris'));
+      expect(f.urls.some((u) => u.includes('commons.wikimedia.org'))).toBe(false);
+    });
+  });
+
+  it('reads the source of the taxon in the Catalogue of Life', async () => {
+    const f = fakeFetch({
+      'inaturalist.org': tiger,
+      'wikipedia.org': wiki,
+      '/taxon/t/info': {
+        source: { title: 'World Register of Marine Species', alias: 'WoRMS' },
+      },
+    });
+    const result = await createEnricher({ fetchJson: f.fetchJson, ...instant })(taxon('t', 'Panthera tigris'));
+    expect(result.classificationSource).toBe('World Register of Marine Species');
   });
 
   it('takes the Catalogue of Life English common name only when the others give none', async () => {
@@ -137,14 +328,22 @@ describe('enrich', () => {
       'wikipedia.org': { type: 'standard', title: 'Panthera tigris sumatrae' },
       '/taxon/s/info': info,
     });
-    const result = await createEnricher({ fetchJson: bare.fetchJson, ...instant })(
-      taxon('s', 'Panthera tigris sumatrae'),
-    );
+    const result = await createEnricher({
+      fetchJson: bare.fetchJson,
+      ...instant,
+    })(taxon('s', 'Panthera tigris sumatrae'));
     expect(result.commonName).toBe('Sumatran tiger');
 
-    const rich = fakeFetch({ 'inaturalist.org': tiger, 'wikipedia.org': wiki, '/info': info });
-    await createEnricher({ fetchJson: rich.fetchJson, ...instant })(taxon('t', 'Panthera tigris'));
-    expect(rich.urls.some((u) => u.includes('/info'))).toBe(false);
+    const rich = fakeFetch({
+      'inaturalist.org': tiger,
+      'wikipedia.org': wiki,
+      '/info': info,
+    });
+    const richResult = await createEnricher({
+      fetchJson: rich.fetchJson,
+      ...instant,
+    })(taxon('t', 'Panthera tigris'));
+    expect(richResult.commonName).toBe('Tiger');
   });
 
   describe('namesakes', () => {
@@ -252,40 +451,6 @@ describe('enrich', () => {
     });
   });
 
-  describe('photo rights', () => {
-    const whale = (license_code: string | null) => ({
-      results: [
-        {
-          name: 'Balaenoptera musculus',
-          default_photo: { medium_url: 'https://inat/whale.jpg', attribution: '(c) Someone', license_code },
-        },
-      ],
-    });
-    const ask = (license: string | null, source: string) =>
-      createEnricher({
-        ...fakeFetch({ 'inaturalist.org': whale(license), 'wikipedia.org': { ...wiki, thumbnail: { source } } }),
-        ...instant,
-      })(taxon('w', 'Balaenoptera musculus'));
-
-    it('does not show an all-rights-reserved photo: a Wikimedia Commons one stands in, credited', async () => {
-      const result = await ask(null, TIGER_ON_COMMONS);
-      expect(result.imageUrl).toBe(TIGER_ON_COMMONS);
-      expect(result.imageCredit).toContain('Wikipedia');
-      expect(result.imageLicense).toBeUndefined();
-    });
-
-    it("shows none at all when Wikipedia's own picture may be fair use", async () => {
-      const result = await ask(null, 'https://upload.wikimedia.org/wikipedia/en/w/whale.jpg');
-      expect(result.imageUrl).toBeUndefined();
-      expect(result.imageCredit).toBeUndefined();
-    });
-
-    it('keeps open licences', async () => {
-      expect((await ask('cc0', TIGER_ON_COMMONS)).imageUrl).toBe('https://inat/whale.jpg');
-      expect((await ask('cc-by-nc-sa', TIGER_ON_COMMONS)).imageUrl).toBe('https://inat/whale.jpg');
-    });
-  });
-
   it('survives failing sources', async () => {
     const { fetchJson } = fakeFetch({
       'inaturalist.org': new Error('offline'),
@@ -297,7 +462,10 @@ describe('enrich', () => {
   });
 
   it('asks once per taxon, however often and however concurrently', async () => {
-    const { fetchJson, urls } = fakeFetch({ 'inaturalist.org': tiger, 'wikipedia.org': wiki });
+    const { fetchJson, urls } = fakeFetch({
+      'inaturalist.org': tiger,
+      'wikipedia.org': wiki,
+    });
     const enrich = createEnricher({ fetchJson, ...instant });
     const t = taxon('t', 'Panthera tigris');
     await Promise.all([enrich(t), enrich(t)]);
@@ -330,12 +498,54 @@ describe('enrich', () => {
   });
 
   it('tells listeners what became known', async () => {
-    const { fetchJson } = fakeFetch({ 'inaturalist.org': tiger, 'wikipedia.org': wiki });
+    const { fetchJson } = fakeFetch({
+      'inaturalist.org': tiger,
+      'wikipedia.org': wiki,
+    });
     const enrich = createEnricher({ fetchJson, ...instant });
     const seen: string[] = [];
     enrich.onKnown((id, e) => seen.push(`${id}:${e.conservation}`));
     await enrich(taxon('t', 'Panthera tigris'));
     expect(seen).toEqual(['t:endangered']);
     expect(enrich.known('t')?.conservation).toBe('endangered');
+  });
+});
+
+describe('usablePhoto', () => {
+  it.each([
+    ['cc0', 'CC0', 'https://creativecommons.org/publicdomain/zero/1.0/'],
+    ['cc-by', 'CC BY', 'https://creativecommons.org/licenses/by/4.0/'],
+    ['cc-by-sa', 'CC BY-SA', 'https://creativecommons.org/licenses/by-sa/4.0/'],
+    ['cc-by-nc', 'CC BY-NC', 'https://creativecommons.org/licenses/by-nc/4.0/'],
+    ['cc-by-nc-sa', 'CC BY-NC-SA', 'https://creativecommons.org/licenses/by-nc-sa/4.0/'],
+    ['pd', 'Public domain', 'https://creativecommons.org/publicdomain/mark/1.0/'],
+    ['CC BY-SA 3.0', 'CC BY-SA 3.0', 'https://creativecommons.org/licenses/by-sa/3.0/'],
+    ['CC-BY-2.0', 'CC BY 2.0', 'https://creativecommons.org/licenses/by/2.0/'],
+    ['  Cc-By-Nc  ', 'CC BY-NC', 'https://creativecommons.org/licenses/by-nc/4.0/'],
+    ['Public domain', 'Public domain', 'https://creativecommons.org/publicdomain/mark/1.0/'],
+    ['PD-old-100', 'Public domain', 'https://creativecommons.org/publicdomain/mark/1.0/'],
+  ])('accepts %s', (code, licence, licenceUrl) => {
+    expect(usablePhoto(code)).toEqual({ licence, licenceUrl });
+  });
+
+  it.each([
+    null,
+    undefined,
+    '',
+    '  ',
+    'all-rights-reserved',
+    'All rights reserved',
+    'cc-by-nd',
+    'CC BY-NC-ND 4.0',
+    'fair use',
+    'gpl',
+    'cc-by-xx',
+    'pd-unknown',
+    'public-domain-fake',
+    'pd-',
+    'pd-old-abc',
+    'pdx',
+  ])('refuses %s', (code) => {
+    expect(usablePhoto(code)).toBeUndefined();
   });
 });

@@ -1,0 +1,13 @@
+cff-version: 1.2.0
+message: "If you use this site, please cite it as below, and cite the Catalogue of Life release it shows."
+title: "Tree of Life"
+type: software
+abstract: "An explorable tree of life on the Catalogue of Life taxonomy, with pictures and descriptions from Wikipedia and iNaturalist."
+authors:
+  - family-names: Mackay
+    given-names: Keith
+    website: "https://www.keithjmackay.com"
+url: "https://visualtreeoflife.org"
+repository-code: "https://github.com/keithmackay/visualtreeoflife"
+issue-tracker-url: "https://github.com/keithmackay/visualtreeoflife/issues"
+license: MIT

@@ -8,7 +8,20 @@ import { install } from './relate';
 
 vi.mock('../data/enrich', async (importOriginal) => ({
   ...(await importOriginal<typeof import('../data/enrich')>()),
-  enrich: async (taxon: Taxon) => (taxon.id === 'artiodactyla' ? { commonName: 'Even-toed ungulate' } : {}),
+  enrich: async (taxon: Taxon) => {
+    if (taxon.id === 'artiodactyla') return { commonName: 'Even-toed ungulate' };
+    if (taxon.id !== 'whale') return {};
+    return {
+      image: {
+        url: 'https://x/whale.jpg',
+        creator: 'W. Hale',
+        licence: 'CC BY 4.0',
+        licenceUrl: 'https://creativecommons.org/licenses/by/4.0/',
+        sourceName: 'Wikimedia Commons',
+        sourceUrl: 'https://commons.wikimedia.org/wiki/File:Whale.jpg',
+      },
+    };
+  },
 }));
 
 const taxon = (id: string, rank: string, parentId?: string, childCount = 0): Taxon => ({
@@ -119,7 +132,10 @@ async function start(hash: string) {
 }
 
 beforeEach(() => {
-  vi.stubGlobal('matchMedia', (query: string) => ({ matches: query.includes('reduce'), media: query }));
+  vi.stubGlobal('matchMedia', (query: string) => ({
+    matches: query.includes('reduce'),
+    media: query,
+  }));
 });
 
 afterEach(() => {
@@ -142,6 +158,22 @@ describe('relate feature', () => {
     expect(panel.textContent).toContain('Use the selected taxon');
   });
 
+  it('credits each picture on the card, and says so when a taxon has none', async () => {
+    const app = await start('#relate=whale,hippo');
+    const [whale, hippo] = [...app.ui.side.querySelectorAll('.relate-pair figure')];
+    expect(whale!.querySelector('img')?.closest('a')?.getAttribute('href')).toBe(
+      'https://commons.wikimedia.org/wiki/File:Whale.jpg',
+    );
+    expect(whale!.querySelector('.credit')?.textContent).toBe('Photo: W. Hale, CC BY 4.0, via Wikimedia Commons');
+    expect(whale!.querySelector('.credit a')?.getAttribute('href')).toBe(
+      'https://creativecommons.org/licenses/by/4.0/',
+    );
+    expect(hippo!.querySelector('img')).toBeNull();
+    expect(hippo!.querySelector('.photo-missing a')?.getAttribute('href')).toBe(
+      'https://www.inaturalist.org/taxa/search?q=Hippo',
+    );
+  });
+
   it('plays a pair from the URL: reveals both, draws the route and shows the card', async () => {
     const app = await start('#relate=whale,hippo');
     const whale = app.model.get('whale')!;
@@ -160,22 +192,6 @@ describe('relate feature', () => {
     expect(card.textContent).toContain('2 steps');
     expect(card.querySelector('.relate-ladder .split')).not.toBeNull();
     expect(location.hash).toBe('#relate=whale,hippo');
-  });
-
-  it('tells the answer in words, again with common names, and takes it back on Clear', async () => {
-    history.replaceState(null, '', '#relate=whale,hippo');
-    const app = fakeApp();
-    const told: (string | undefined)[] = [];
-    app.bus.on('answer', (found) => told.push(found?.text));
-    install(app);
-    await app.model.expand(app.model.root);
-    app.view.render();
-    await flush();
-    const words = told.filter(Boolean);
-    expect(words[0]).toContain('Whale and Hippo share the order Artiodactyla');
-    expect(words.at(-1)).toContain('share the group even-toed ungulates');
-    [...app.ui.side.querySelectorAll('button')].find((b) => b.textContent === 'Clear')!.click();
-    expect(told.at(-1)).toBeUndefined();
   });
 
   it('refuses an example the Catalogue does not list, rather than compare the nearest name', async () => {
@@ -210,8 +226,7 @@ describe('relate feature', () => {
   it('swaps and clears', async () => {
     const app = await start('#relate=whale,hippo');
     const card = () => app.ui.side.querySelector('.relate-card');
-    const buttonOf = (label: string) =>
-      [...card()!.querySelectorAll('button')].find((b) => b.textContent === label)!;
+    const buttonOf = (label: string) => [...card()!.querySelectorAll('button')].find((b) => b.textContent === label)!;
     buttonOf('Swap').click();
     await flush();
     expect(location.hash).toBe('#relate=hippo,whale');
@@ -232,9 +247,9 @@ describe('relate feature', () => {
     await flush();
     expect(app.ui.side.querySelector('.relate-card')).not.toBeNull();
     expect(location.hash).toBe('#relate=whale,hippo&t=chicken');
-    [...app.ui.side.querySelectorAll('.relate-card button')].find((b) => b.textContent === 'Clear')!.dispatchEvent(
-      new MouseEvent('click'),
-    );
+    [...app.ui.side.querySelectorAll('.relate-card button')]
+      .find((b) => b.textContent === 'Clear')!
+      .dispatchEvent(new MouseEvent('click'));
     expect(location.hash).toBe('#t=chicken');
   });
 
@@ -272,7 +287,10 @@ describe('relate feature', () => {
   });
 
   it('while travelling, draws only the animated route, then the finished path once skipped', async () => {
-    vi.stubGlobal('matchMedia', (query: string) => ({ matches: false, media: query }));
+    vi.stubGlobal('matchMedia', (query: string) => ({
+      matches: false,
+      media: query,
+    }));
     const app = await start('#relate=whale,hippo');
     // The journey lets the tree settle (view.duration + 300 ms) before it sets off.
     await new Promise((resolve) => setTimeout(resolve, 400));

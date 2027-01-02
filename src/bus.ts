@@ -8,8 +8,6 @@ export interface Events {
   select: TreeNode | null;
   /** The tree was laid out and drawn again. */
   rendered: undefined;
-  /** A relationship was worked out: the answer in words (again when its wording improves); null when it goes. */
-  answer: { title: string; text: string } | null;
   /** The skin changed; the payload is the theme id. */
   theme: string;
 }

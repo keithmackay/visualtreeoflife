@@ -26,7 +26,10 @@ const taxon = (over: Partial<Taxon> = {}): Taxon => ({
 });
 
 function setup(t: Taxon, select = true) {
-  const root = { taxon: taxon({ id: 'root', name: 'Life', rank: 'root' }), children: [] } as unknown as TreeNode;
+  const root = {
+    taxon: taxon({ id: 'root', name: 'Life', rank: 'root' }),
+    children: [],
+  } as unknown as TreeNode;
   const node = { taxon: t, children: [] } as unknown as TreeNode;
   const side = document.createElement('div');
   const bus = new Bus();
@@ -57,9 +60,16 @@ describe('info panel', () => {
     finish({
       commonName: 'Tiger',
       summary: 'A big cat.',
-      imageUrl: 'https://x/tiger.jpg',
-      imageCredit: '(c) Someone (CC BY-NC)',
-      imageLicense: 'CC BY-NC',
+      url: 'https://en.wikipedia.org/wiki/Tiger',
+      classificationSource: 'ITIS',
+      image: {
+        url: 'https://x/tiger.jpg',
+        creator: 'Someone',
+        licence: 'CC BY-NC',
+        licenceUrl: 'https://creativecommons.org/licenses/by-nc/4.0/',
+        sourceName: 'iNaturalist',
+        sourceUrl: 'https://www.inaturalist.org/photos/42',
+      },
       conservation: 'critically-endangered',
       iucn: 'CR',
     });
@@ -70,8 +80,55 @@ describe('info panel', () => {
     expect(side.querySelector('.common')?.textContent).toBe('Tiger');
     expect(side.querySelector('.status-badge')?.textContent).toBe('Critically endangered (CR)');
     expect(side.querySelector('img')?.getAttribute('src')).toBe('https://x/tiger.jpg');
-    expect(side.querySelector('.credit')?.textContent).toContain('(c) Someone (CC BY-NC)');
+    expect(side.querySelector('.credit')?.textContent).toBe('Photo: Someone, CC BY-NC, via iNaturalist');
+    const hrefs = [...side.querySelectorAll<HTMLAnchorElement>('.photo a')].map((a) => a.getAttribute('href'));
+    expect(hrefs).toEqual([
+      'https://www.inaturalist.org/photos/42', // the picture itself
+      'https://creativecommons.org/licenses/by-nc/4.0/',
+      'https://www.inaturalist.org/photos/42',
+    ]);
+    expect(side.querySelector('.photo img')?.closest('a')?.getAttribute('href')).toBe(
+      'https://www.inaturalist.org/photos/42',
+    );
     expect(side.querySelector('.summary')?.textContent).toBe('A big cat.');
+  });
+
+  it('credits the Wikipedia text and the Catalogue of Life source, with working links', async () => {
+    answer = Promise.resolve({
+      summary: 'A big cat.',
+      url: 'https://en.wikipedia.org/wiki/Tiger',
+      classificationSource: 'Integrated Taxonomic Information System',
+    });
+    const side = setup(taxon());
+    await answer;
+    await Promise.resolve();
+    const lines = [...side.querySelectorAll('.credit-line')].map((p) => p.textContent);
+    expect(lines).toContain('Text: Wikipedia, CC BY-SA 4.0');
+    expect(lines).toContain('Classification: Catalogue of Life, from Integrated Taxonomic Information System');
+    const text = [...side.querySelectorAll('.credit-line')].find((p) => p.textContent?.startsWith('Text'))!;
+    expect([...text.querySelectorAll('a')].map((a) => a.getAttribute('href'))).toEqual([
+      'https://en.wikipedia.org/wiki/Tiger',
+      'https://creativecommons.org/licenses/by-sa/4.0/',
+    ]);
+    expect(side.textContent).toContain('Catalogue of Life record');
+  });
+
+  it('never injects a creator as markup', async () => {
+    answer = Promise.resolve({
+      image: {
+        url: 'https://x/a.jpg',
+        creator: '<img src=x onerror=alert(1)>',
+        licence: 'CC0',
+        licenceUrl: 'https://creativecommons.org/publicdomain/zero/1.0/',
+        sourceName: 'Wikimedia Commons',
+        sourceUrl: 'https://commons.wikimedia.org/wiki/File:A.jpg',
+      },
+    });
+    const side = setup(taxon());
+    await answer;
+    await Promise.resolve();
+    expect(side.querySelectorAll('img')).toHaveLength(1);
+    expect(side.querySelector('.credit')?.textContent).toContain('<img src=x onerror=alert(1)>');
   });
 
   it('gives extinct taxa one Extinct badge at once, not a second chip among the facts', () => {
@@ -83,12 +140,17 @@ describe('info panel', () => {
     expect(side.textContent?.match(/Extinct/g)).toHaveLength(1);
   });
 
-  it('hides the photo room when no picture turns up', async () => {
+  it('shows a placeholder with an iNaturalist search when no licensed picture turns up', async () => {
     answer = Promise.resolve({});
     const side = setup(taxon());
     await answer;
     await Promise.resolve();
-    expect(side.querySelector<HTMLElement>('.photo')?.hidden).toBe(true);
+    expect(side.querySelector('.photo img')).toBeNull();
+    const missing = side.querySelector('.photo .photo-missing');
+    expect(missing?.textContent).toContain('No freely licensed picture was found');
+    expect(missing?.querySelector('a')?.getAttribute('href')).toBe(
+      'https://www.inaturalist.org/taxa/search?q=Panthera%20tigris',
+    );
     expect(side.querySelector<HTMLElement>('.status-badge')?.hidden).toBe(true);
   });
 
@@ -99,7 +161,10 @@ describe('info panel', () => {
     it('asks for a taxon only after the pointer rests on it, and not when it moves on', () => {
       answer = new Promise(() => {});
       const side = setup(taxon(), false);
-      const other = { ...side.node, taxon: taxon({ id: 'o', name: 'Other one' }) } as TreeNode;
+      const other = {
+        ...side.node,
+        taxon: taxon({ id: 'o', name: 'Other one' }),
+      } as TreeNode;
       side.bus.emit('hover', side.node);
       vi.advanceTimersByTime(50);
       side.bus.emit('hover', other);

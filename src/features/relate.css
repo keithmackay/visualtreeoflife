@@ -291,6 +291,9 @@
   object-fit: cover;
   border-radius: var(--radius);
   border: 1px solid var(--line);
+}
+
+.relate-pair .photo-block {
   margin-bottom: 4px;
 }
 

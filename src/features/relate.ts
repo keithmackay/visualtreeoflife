@@ -10,7 +10,7 @@ import { namesFor, renderCard } from './relate/card';
 import { bounds, edgesOf, routeLengths, routePath, travelDuration } from './relate/geometry';
 import { formatHash, parseHash } from './relate/hash';
 import { createPicker } from './relate/picker';
-import { pauseLabel, sentence } from './relate/story';
+import { pauseLabel } from './relate/story';
 
 /** How long the route rests at the shared group. */
 const PAUSE = 1400;
@@ -278,16 +278,6 @@ export function install(app: App): void {
       clear,
     });
     ui.side.prepend(card);
-    announce(relation);
-  }
-
-  /** Tells the other features the answer in words: at once, and again when the common names are known. */
-  function announce(relation: Relation): void {
-    const title = 'How they’re related';
-    bus.emit('answer', { title, text: sentence(relation, {}) });
-    void namesFor(relation).then(({ names }) => {
-      if (journey?.relation === relation) bus.emit('answer', { title, text: sentence(relation, names) });
-    });
   }
 
   function finish(): void {
@@ -312,7 +302,6 @@ export function install(app: App): void {
 
   function clear(): void {
     generation++;
-    bus.emit('answer', null);
     clearDrawing();
     journey = null;
     markNodes();
@@ -323,7 +312,6 @@ export function install(app: App): void {
 
   async function play(idA: string, idB: string): Promise<void> {
     const run = ++generation;
-    bus.emit('answer', null);
     clearDrawing();
     journey = null;
     markNodes();
@@ -461,11 +449,6 @@ export function install(app: App): void {
       const node = await model.revealLineage(await app.source.lineage(id));
       view.render();
       bus.emit('select', node);
-      // The link was shared for its answer, so that stays in front of the taxon it also had selected.
-      if (journey?.phase === 'done') {
-        bus.emit('answer', null);
-        announce(journey.relation);
-      }
     } catch {
       // A stale taxon in a shared link is not worth an error over the relationship.
     }

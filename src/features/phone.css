@@ -1,7 +1,6 @@
 /* Phone layout (see phone.ts). On wider screens the tabs and the menu button do not exist. */
 .view-tabs,
-.toolbar-more,
-.phone-answer {
+.toolbar-more {
   display: none;
 }
 
@@ -97,41 +96,6 @@
     height: 8px;
     border-radius: 50%;
     background: var(--accent);
-  }
-
-  /* The answer to "How are they related?", over the foot of the tree and first on the card tab. */
-  .phone-answer:not([hidden]) {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 8px;
-    position: absolute;
-    left: 12px;
-    right: 12px;
-    bottom: 56px;
-    z-index: 2;
-    padding: 12px 14px;
-    background: var(--surface);
-    border: 1px solid var(--accent);
-    border-radius: var(--radius);
-  }
-
-  .phone-answer p {
-    flex: 0 0 100%;
-    margin: 0;
-  }
-
-  .phone-answer button {
-    min-height: 40px;
-    padding: 4px 12px;
-    background: var(--bg);
-    border: 1px solid var(--line);
-    border-radius: var(--radius);
-    color: var(--ink);
-    cursor: pointer;
-  }
-
-  body > #app.has-answer > .side > .relate-card {
-    order: -2;
   }
 
   /* Toolbar: name, search and Menu on one row; the rest unfolds below when Menu is open. */
