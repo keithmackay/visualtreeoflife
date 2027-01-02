@@ -1,5 +1,6 @@
 // The side panel: what the hovered or selected taxon is, its picture, and its line of descent.
-import { conservationLabel, enrich, iucnCode, type Conservation } from '../data/enrich';
+import { conservationLabel, enrich, iucnCode, kingdomOf, type Conservation } from '../data/enrich';
+import { photoBlock } from '../photo';
 import type { App, TreeNode } from '../types';
 import './info-panel.css';
 
@@ -15,6 +16,14 @@ function el<K extends keyof HTMLElementTagNameMap>(
   if (className) element.className = className;
   if (text !== undefined) element.textContent = text;
   return element;
+}
+
+function anchor(text: string, href: string): HTMLAnchorElement {
+  const a = el('a', undefined, text);
+  a.href = href;
+  a.target = '_blank';
+  a.rel = 'noopener';
+  return a;
 }
 
 /** The labelled status badge: full words, the IUCN code, and a glyph so it does not rely on colour. */
@@ -73,14 +82,10 @@ export function install(app: App): void {
     const canEnrich = node !== app.model.root;
     const figure = el('figure', canEnrich ? 'photo loading' : 'photo');
     figure.hidden = !canEnrich;
-    const image = el('img');
-    image.alt = '';
-    image.hidden = true;
-    const credit = el('figcaption', 'credit');
-    credit.hidden = true;
-    figure.append(image, credit);
     const summary = el('p', canEnrich ? 'summary loading' : 'summary');
-    panel.append(figure, summary);
+    const textCredit = el('p', 'credit-line');
+    textCredit.hidden = true;
+    panel.append(figure, summary, textCredit);
 
     const lineage = el('ol', 'lineage');
     lineage.setAttribute('aria-label', 'Lineage');
@@ -107,32 +112,25 @@ export function install(app: App): void {
       source.append(link);
       panel.append(source);
 
-      void enrich(taxon).then((extra) => {
+      const kingdom = kingdomOf(app.model.pathTo(node).map((n) => n.taxon));
+      void enrich(taxon, kingdom).then((extra) => {
         if (shown !== node) return;
         figure.classList.remove('loading');
         summary.classList.remove('loading');
         if (extra.commonName) common.textContent = extra.commonName;
-        if (extra.summary) summary.textContent = extra.summary;
-        if (!taxon.extinct || extra.conservation === 'extinct') showStatus(extra.conservation, extra.iucn);
-        if (extra.imageUrl) {
-          image.src = extra.imageUrl;
-          image.alt = extra.commonName ?? taxon.name;
-          image.hidden = false;
-          const { imageCredit, imageLicense } = extra;
-          const parts = [imageCredit, imageLicense && !imageCredit?.includes(imageLicense) ? imageLicense : undefined];
-          const line = parts.filter(Boolean).join(' · ');
-          credit.textContent = line ? `Photo: ${line}` : '';
-          credit.hidden = !line;
-        } else {
-          figure.hidden = true;
+        if (extra.summary) {
+          summary.textContent = extra.summary;
+          textCredit.append('Text: ');
+          textCredit.append(extra.url ? anchor('Wikipedia', extra.url) : 'Wikipedia', ', ');
+          textCredit.append(anchor('CC BY-SA 4.0', 'https://creativecommons.org/licenses/by-sa/4.0/'));
+          textCredit.hidden = false;
         }
+        if (!taxon.extinct || extra.conservation === 'extinct') showStatus(extra.conservation, extra.iucn);
+        figure.replaceChildren(photoBlock(extra.image, taxon.name, extra.commonName ?? taxon.name));
         if (!extra.summary) summary.hidden = true;
-        if (extra.url) {
-          const more = el('a', undefined, 'Read more');
-          more.href = extra.url;
-          more.target = '_blank';
-          more.rel = 'noopener';
-          source.append(' · ', more);
+        if (extra.url) source.append(' · ', anchor('Read more', extra.url));
+        if (extra.classificationSource) {
+          source.after(el('p', 'credit-line', `Classification: Catalogue of Life, from ${extra.classificationSource}`));
         }
       });
     }

@@ -131,6 +131,25 @@ describe('groupName', () => {
   });
 });
 
+describe('wording', () => {
+  it('leaves a plural alone', () => {
+    expect(groupName('Molluscs', 'Mollusca')).toBe('molluscs');
+    expect(groupName('Mammals', 'Mammalia')).toBe('mammals');
+    expect(groupName('Ray-finned Fishes', 'Actinopterygii')).toBe('Ray-finned Fishes');
+    expect(groupName('Bacteria', 'Bacillati')).toBe('bacteria');
+    expect(groupName('Octopus', 'Octopodidae')).toBe('octopuses');
+    expect(groupName('Grass', 'Poaceae')).toBe('grasses');
+  });
+
+  it('never lowers half of a name in title case', () => {
+    const text = sentence(relate(whale, hippo, LIFE), { a: 'Rex Sole', b: 'Red Junglefowl', common: 'molluscs' });
+    expect(text).toContain('The Rex Sole and the Red Junglefowl share the group molluscs (');
+    expect(sentence(relate(whale, hippo, LIFE), { a: 'Human', b: 'Blue whale' })).toContain(
+      'The human and the blue whale share',
+    );
+  });
+});
+
 describe('commonName', () => {
   it('drops a disambiguation in brackets and a title that only repeats the scientific name', () => {
     expect(commonName('Blue whale', 'Balaenoptera musculus')).toBe('Blue whale');

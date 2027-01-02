@@ -1,5 +1,6 @@
 // The result card in the side column: the two taxa with pictures, the sentence, the ladder of ranks, the actions.
-import { enrich, type Enrichment } from '../../data/enrich';
+import { enrich, kingdomOf, type Enrichment } from '../../data/enrich';
+import { photoBlock } from '../../photo';
 import type { Taxon } from '../../types';
 import type { Relation } from './ancestry';
 import { commonName, groupName, ladder, sentence, type Names } from './story';
@@ -39,10 +40,11 @@ const rung = (taxon: Taxon | undefined): HTMLTableCellElement => {
 /** What enrichment says about the two taxa and their shared group; never rejects. */
 export async function namesFor(relation: Relation): Promise<{ names: Names; extra: [Enrichment, Enrichment] }> {
   const root = relation.shared.length === 0;
+  const { shared, up, down } = relation;
   const [a, b, common] = await Promise.all([
-    enrich(relation.a),
-    enrich(relation.b),
-    root ? Promise.resolve<Enrichment>({}) : enrich(relation.common),
+    enrich(relation.a, kingdomOf([...shared, ...up])),
+    enrich(relation.b, kingdomOf([...shared, ...down])),
+    root ? Promise.resolve<Enrichment>({}) : enrich(relation.common, kingdomOf(shared)),
   ]);
   return {
     names: {
@@ -62,15 +64,13 @@ export function renderCard(relation: Relation, actions: CardActions): HTMLElemen
   const pair = el('div', 'relate-pair');
   const figures = [relation.a, relation.b].map((taxon) => {
     const figure = el('figure');
-    const image = el('img');
-    image.alt = '';
-    image.hidden = true;
+    const slot = el('div', 'photo-slot');
     const caption = el('figcaption');
     const common = el('span', 'common');
     caption.append(taxonName(taxon), common);
-    figure.append(image, caption);
+    figure.append(slot, caption);
     pair.append(figure);
-    return { image, common };
+    return { slot, common };
   });
   card.append(pair);
 
@@ -141,11 +141,8 @@ export function renderCard(relation: Relation, actions: CardActions): HTMLElemen
       const figure = figures[i]!;
       const name = i === 0 ? names.a : names.b;
       if (name) figure.common.textContent = name;
-      if (found.imageUrl) {
-        figure.image.src = found.imageUrl;
-        figure.image.alt = name ?? (i === 0 ? relation.a : relation.b).name;
-        figure.image.hidden = false;
-      }
+      const taxon = i === 0 ? relation.a : relation.b;
+      figure.slot.replaceChildren(photoBlock(found.image, taxon.name, name ?? taxon.name));
     });
   });
   return card;

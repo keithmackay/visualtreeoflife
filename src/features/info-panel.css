@@ -55,10 +55,15 @@
   margin: 0;
 }
 
-.info .photo .credit {
+.info .credit-line {
+  margin: 4px 0;
   color: var(--ink-muted);
   font-size: 11px;
-  margin-top: 4px;
+}
+
+.info .credit-line a {
+  color: inherit;
+  text-decoration: underline;
 }
 
 /* Skeleton: reserve the photo's and the summary's room so the panel does not jump. */
@@ -72,7 +77,8 @@
 .info .summary.loading {
   min-height: 5.5em;
   border-radius: var(--radius);
-  background: linear-gradient(var(--line), var(--line)) 0 0 / 100% 0.8em no-repeat,
+  background:
+    linear-gradient(var(--line), var(--line)) 0 0 / 100% 0.8em no-repeat,
     linear-gradient(var(--line), var(--line)) 0 1.6em / 90% 0.8em no-repeat,
     linear-gradient(var(--line), var(--line)) 0 3.2em / 70% 0.8em no-repeat;
   animation: info-skeleton 1.2s ease-in-out infinite alternate;

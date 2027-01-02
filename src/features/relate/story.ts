@@ -23,9 +23,12 @@ export interface LadderRow {
 const UNRANKED = new Set(['unranked', 'other', 'root', 'no rank']);
 const isRanked = (taxon: Taxon): boolean => !UNRANKED.has(taxon.rank);
 
-/** "Blue whale" → "blue whale"; leaves "DNA virus" alone. */
+/**
+ * "Blue whale" → "blue whale"; leaves "DNA virus" alone, and a name in title case ("Roman Snail") too:
+ * lowering it whole would also lower the proper nouns in it, lowering one word gives "roman Snail".
+ */
 const lowerFirst = (text: string): string =>
-  /^[A-Z][a-z]/.test(text) ? text[0]!.toLowerCase() + text.slice(1) : text;
+  /^[A-Z][a-z]/.test(text) && !/[\s-][A-Z]/.test(text) ? text[0]!.toLowerCase() + text.slice(1) : text;
 const upperFirst = (text: string): string => text[0]!.toUpperCase() + text.slice(1);
 
 const nameOf = (taxon: Taxon, common?: string): string =>
@@ -79,11 +82,17 @@ export function commonName(title: string | undefined, scientific: string): strin
   return name && name.toLowerCase() !== scientific.toLowerCase() ? name : undefined;
 }
 
-/** A group's common name as a plural ("Mammal" → "mammals"), for "both are …". */
+/** Plurals that do not end in s. */
+const PLURAL = /\b(algae|archaea|bacteria|cacti|cattle|deer|fungi|geese|lice|mice|sheep)$/i;
+/** Ends in s and is no singular such as grass, octopus or mantis: iNaturalist names groups in the plural. */
+const isPlural = (name: string): boolean => PLURAL.test(name) || /[^sui]s$/.test(name);
+
+/** A group's common name as a plural ("Mammal" → "mammals", "Molluscs" → "molluscs"), for "both are …". */
 export function groupName(title: string | undefined, scientific: string): string | undefined {
   const name = commonName(title, scientific);
   if (!name) return undefined;
   const lower = lowerFirst(name);
+  if (isPlural(lower)) return lower;
   if (/(s|x|z|ch|sh)$/.test(lower)) return `${lower}es`;
   if (/[^aeiou]y$/.test(lower)) return `${lower.slice(0, -1)}ies`;
   return `${lower}s`;

@@ -29,7 +29,7 @@ export function install(app: App): void {
   root.setAttribute('aria-busy', 'false');
   const input = el('input');
   input.type = 'search';
-  input.placeholder = 'Search: tiger, oak, Tyrannosaurus…  ( / )';
+  input.placeholder = 'Search: tiger, oak, octopus…  ( / )';
   input.autocomplete = 'off';
   input.spellcheck = false;
   input.setAttribute('role', 'combobox');
@@ -132,6 +132,7 @@ export function install(app: App): void {
     mark();
   };
   app.bus.on('rendered', mark);
+  app.bus.on('reset', () => setMarked([]));
 
   /** Closes the whole tree, then opens it to every match at once and fits them in view. */
   const showAll = async (found: SearchHit[]): Promise<void> => {

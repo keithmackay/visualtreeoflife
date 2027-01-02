@@ -18,6 +18,8 @@ describe('disclaimer', () => {
       'Catalogue of Life': SOURCE_URL,
       mine: AUTHOR_URL,
       'Share issues here': ISSUES_URL,
+      'Sources and credits': '#sources',
     });
+    expect(note?.querySelector('a[data-sources]')?.textContent).toBe('Sources and credits');
   });
 });
