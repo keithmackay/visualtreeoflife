@@ -318,6 +318,13 @@ describe('relate feature on a phone', () => {
     expect(app.ui.overlay.querySelector('.relate-chip')).toBeNull();
   });
 
+  it('takes the dot off the Card tab when the relationship is cleared from the tree', async () => {
+    const { app, tabs } = await startOnPhone('#relate=whale,hippo');
+    expect(tabs.card.classList.contains('has-news')).toBe(true);
+    app.ui.side.querySelector<HTMLButtonElement>('.relate-card button:last-of-type')!.click();
+    expect(tabs.card.classList.contains('has-news')).toBe(false);
+  });
+
   it('goes back to the tree when a journey is played from the card tab', async () => {
     const { app, frame, tabs } = await startOnPhone('#', 'card');
     history.replaceState(null, '', '#relate=whale,hippo');

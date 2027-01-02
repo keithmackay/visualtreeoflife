@@ -357,6 +357,8 @@ export function install(app: App): void {
     card?.remove();
     card = null;
     dropChip();
+    // The dot said a result was waiting on the Card tab; there is none now.
+    document.querySelector('#app .view-tabs [data-view="card"]')?.classList.remove('has-news');
     if (parseHash(location.hash).pair) writeHash(null);
   }
 
