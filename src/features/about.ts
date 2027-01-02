@@ -19,8 +19,6 @@ interface Dataset {
   issued?: string;
   version?: string;
   description?: string;
-  /** Present in the dataset record only if ChecklistBank holds one; shown as it is given. */
-  license?: string;
 }
 
 const defaultDeps: SourcesDeps = {
@@ -47,20 +45,14 @@ function link(text: string, href: string): HTMLAnchorElement {
   return a;
 }
 
-/**
- * A list of sources: each name links to its page. The licence follows after a dot when it is confirmed;
- * an unconfirmed licence is left out rather than guessed.
- */
+/** A list of sources: each name links to its page, then its licence, linked where there is a licence page. */
 function sourceList(sources: Source[]): HTMLUListElement {
   const list = el('ul', 'about-list');
   for (const source of sources) {
     const item = el('li');
-    item.append(link(source.name, source.url));
-    if (source.licence !== null) {
-      item.append(' · ');
-      if (source.licenceUrl) item.append(link(source.licence, source.licenceUrl));
-      else item.append(source.licence);
-    }
+    item.append(link(source.name, source.url), ' · ');
+    if (source.licenceUrl) item.append(link(source.licence, source.licenceUrl));
+    else item.append(source.licence);
     list.append(item);
   }
   return list;
@@ -124,8 +116,8 @@ export function buildSourcesDialog(deps: SourcesDeps = defaultDeps): HTMLDialogE
   const cite = el('p', 'about-cite');
   const citeNote = el('p', 'about-cite-note');
 
-  // Filled in from the dataset record; the licence is never written here from memory.
-  const licence = el('p', 'about-licence', 'Licence: reading it from the Catalogue of Life…');
+  const licence = el('p', 'about-licence', `${CATALOGUE.name} is licensed under `);
+  licence.append(link(CATALOGUE.licence, CATALOGUE.licenceUrl!), '.');
   const fossils = el('div', 'about-fossils');
   const classification = section(
     'The classification',
@@ -181,7 +173,7 @@ export function buildSourcesDialog(deps: SourcesDeps = defaultDeps): HTMLDialogE
     'Built with',
     el('p', undefined, 'Libraries:'),
     sourceList(LIBRARIES),
-    el('p', undefined, 'Web fonts, as each look loads them. Their licences are not yet recorded here; each family’s page on Google Fonts gives them.'),
+    el('p', undefined, 'Web fonts, as each look loads them:'),
     sourceList(FONTS),
     el('p', undefined, 'Data services, each with its own terms of use:'),
     services,
@@ -221,11 +213,6 @@ export function buildSourcesDialog(deps: SourcesDeps = defaultDeps): HTMLDialogE
       if (dataset.doi) {
         const doi = `https://doi.org/${dataset.doi}`;
         release.append(' DOI: ', link(doi, doi), '.');
-      }
-      if (dataset.license) {
-        licence.textContent = `Licence: ${dataset.license}, as the dataset record states it.`;
-      } else {
-        licence.replaceChildren('The licence is stated on the ', link('Catalogue of Life’s usage page', CATALOGUE.colUsageUrl), '.');
       }
       if (dataset.description) {
         coverage.append(el('blockquote', undefined, coverageSentences(dataset.description)));

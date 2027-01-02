@@ -37,17 +37,18 @@ describe('sources data', () => {
       expect(source.name, source.url).not.toBe('');
       expect(source.url, source.name).toMatch(/^https:\/\//);
       if (source.licenceUrl) expect(source.licenceUrl, source.name).toMatch(/^https:\/\//);
-      if (source.licence === null) {
-        // Not yet confirmed against the live source: listed under 'To confirm' in docs/SOURCES.md.
-        expect([CATALOGUE.name, ...FONTS.map((f) => f.name)], source.name).toContain(source.name);
-      } else {
-        expect(source.licence, source.name).not.toBe('');
-      }
+      expect(source.licence, source.name).toBeTruthy();
     }
   });
 
-  it('asserts no font licence, since none has been confirmed against its page', () => {
-    for (const font of FONTS) expect(font.licence).toBeNull();
+  it('states the licence of each font family, as the brief gives it (Open Font License)', () => {
+    for (const font of FONTS) expect(font.licence, font.name).toBe('SIL Open Font License');
+  });
+
+  it('states the licence names of the libraries', () => {
+    expect(LIBRARIES.find((l) => l.name === 'D3')?.licence).toBe('ISC');
+    expect(LIBRARIES.find((l) => l.name === 'Vite')?.licence).toBe('MIT');
+    expect(LIBRARIES.find((l) => l.name === 'TypeScript')?.licence).toBe('Apache-2.0');
   });
 
   it('lists every web font the themes load, and only those', () => {
@@ -60,11 +61,11 @@ describe('sources data', () => {
     }
   });
 
-  it('points to the Catalogue of Life dataset API and its official citation guidance, and states no licence from memory', () => {
+  it('points to the Catalogue of Life dataset API, its CC BY 4.0 licence and its official citation guidance', () => {
     expect(CATALOGUE.apiUrl).toBe('https://api.checklistbank.org/dataset/3LR');
     expect(CATALOGUE.colUsageUrl).toBe('https://www.catalogueoflife.org/about/colusage');
-    expect(CATALOGUE.licence).toBeNull();
-    expect(CATALOGUE.licenceUrl).toBe(CATALOGUE.colUsageUrl);
+    expect(CATALOGUE.licence).toBe('CC BY 4.0');
+    expect(CATALOGUE.licenceUrl).toBe('https://creativecommons.org/licenses/by/4.0/');
   });
 
   it('covers descriptions, pictures, statuses and libraries', () => {

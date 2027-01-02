@@ -117,27 +117,23 @@ describe('sources dialog', () => {
     expect(dialog.textContent).not.toContain('fossil');
   });
 
-  it('shows the licence the dataset record states, and otherwise links the usage page', async () => {
-    dialog = buildSourcesDialog(deps({ fetchJson: vi.fn(async () => ({ ...DATASET, license: 'Example licence' })) }));
-    document.body.append(dialog);
-    await settle();
-    expect(dialog.querySelector('.about-licence')?.textContent).toContain('Licence: Example licence');
-
-    const bare = buildSourcesDialog(deps());
-    document.body.append(bare);
-    await settle();
-    expect(bare.querySelector('.about-licence')?.textContent).toContain('usage page');
-    expect(bare.querySelector('.about-licence a')?.getAttribute('href')).toBe(CATALOGUE.colUsageUrl);
-    bare.remove();
-  });
-
-  it('states no font licence', async () => {
+  it('shows the Catalogue of Life licence, CC BY 4.0, linked to its licence page', async () => {
     dialog = buildSourcesDialog(deps());
     document.body.append(dialog);
     await settle();
-    expect(dialog.textContent).not.toMatch(/Open Font License|SIL/);
+    expect(dialog.querySelector('.about-licence')?.textContent).toContain('CC BY 4.0');
+    expect(dialog.querySelector('.about-licence a')?.getAttribute('href')).toBe(
+      'https://creativecommons.org/licenses/by/4.0/',
+    );
   });
 
+  it('lists each font family with its licence', async () => {
+    dialog = buildSourcesDialog(deps());
+    document.body.append(dialog);
+    await settle();
+    expect(dialog.textContent).toContain('Cinzel');
+    expect(dialog.textContent).toContain('SIL Open Font License');
+  });
 
   it('builds the citation from the dataset metadata and links the official wording', async () => {
     dialog = buildSourcesDialog(deps());
@@ -195,5 +191,14 @@ describe('sources toolbar button', () => {
     link.dispatchEvent(event);
     expect(event.defaultPrevented).toBe(true);
     expect(document.querySelector<HTMLDialogElement>('dialog.about')?.open).toBe(true);
+  });
+});
+
+describe('wiring', () => {
+  it('is picked up by the feature loader in main.ts, which installs every top-level features module', () => {
+    // main.ts loads src/features/*.ts this way; the Sources feature must be one of them, with an install export.
+    const features = import.meta.glob<{ install?: unknown }>(['./*.ts', '!./*.test.ts'], { eager: true });
+    expect(Object.keys(features)).toContain('./about.ts');
+    expect(typeof features['./about.ts']?.install).toBe('function');
   });
 });
