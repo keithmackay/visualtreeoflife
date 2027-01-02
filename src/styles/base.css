@@ -28,10 +28,23 @@ body {
     color 0.4s;
 }
 
+/*
+ * The app is pinned to the window and nothing may spill out of it. A skin's ornament that hangs past an
+ * edge would otherwise make the page taller than the window, and then any scroll (focus moving to a
+ * node off screen, a finger on a phone) slides the toolbar up under the browser's own bar.
+ */
+html,
+body {
+  overflow: clip;
+  overscroll-behavior: none;
+}
+
 #app {
   display: grid;
   grid-template: 'toolbar toolbar' auto 'stage side' 1fr / 1fr auto;
-  height: 100%;
+  position: fixed;
+  inset: 0;
+  overflow: clip;
 }
 
 /* Toolbar */
@@ -108,6 +121,8 @@ input {
   position: relative;
   min-width: 0;
   min-height: 0;
+  /* The tree and a skin's corner ornaments are cut off at the stage's edge, not added to the page. */
+  overflow: clip;
   /* Row 1 is for bars that sit above the tree (the breadcrumbs); the tree and its overlay share row 2. */
   display: grid;
   grid-template: auto minmax(0, 1fr) / minmax(0, 1fr);
