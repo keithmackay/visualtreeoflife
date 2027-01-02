@@ -5,6 +5,7 @@ import { searchTaxa } from '../data/search';
 import { COLUMN_WIDTH, ROW_HEIGHT, type Point } from '../tree/view';
 import type { App, Taxon, TreeNode } from '../types';
 import './relate.css';
+import { isPhone, showTreeView } from './phone/frame';
 import { relate, routeOf, type Relation } from './relate/ancestry';
 import { namesFor, renderCard } from './relate/card';
 import { bounds, edgesOf, routeLengths, routePath, travelDuration } from './relate/geometry';
@@ -95,10 +96,16 @@ export function install(app: App): void {
   panel.querySelector('.relate-pickers')!.append(...pickers.map((p) => p.element));
 
   const setOpen = (open: boolean): void => {
+    if (open) showTreeView();
     panel.hidden = !open;
     toggle.setAttribute('aria-expanded', String(open));
     if (open) panel.querySelector('input')?.focus();
   };
+  // On a phone the keyboard covers the lower half of the screen: bring the field being typed in to the top of the panel.
+  panel.addEventListener('focusin', (event) => {
+    const field = event.target as HTMLElement;
+    if (isPhone() && field.matches('input')) setTimeout(() => field.scrollIntoView({ block: 'start', behavior: 'smooth' }), 300);
+  });
   toggle.addEventListener('click', () => setOpen(panel.hidden !== false));
   panel.querySelector('.relate-close')!.addEventListener('click', () => {
     setOpen(false);
@@ -245,7 +252,14 @@ export function install(app: App): void {
       .attr('class', `relate-mark${pulse ? ' pulse' : ''}`)
       .attr('transform', `translate(${at.x},${at.y})`);
     mark.append('circle').attr('class', 'relate-ring').attr('r', 14);
-    const text = mark.append('text').attr('class', 'relate-label').attr('y', -22).attr('text-anchor', 'middle');
+    // Centred words would run off the left edge of a phone, where the shared group is often the leftmost thing.
+    const phone = isPhone();
+    const text = mark
+      .append('text')
+      .attr('class', 'relate-label')
+      .attr('x', phone ? -14 : 0)
+      .attr('y', -22)
+      .attr('text-anchor', phone ? 'start' : 'middle');
     text.text(journey.label);
   }
 
@@ -278,6 +292,34 @@ export function install(app: App): void {
       clear,
     });
     ui.side.prepend(card);
+    announceCard();
+  }
+
+  // On a phone the card is on the other tab: point the visitor to it rather than leave them wondering.
+  let chip: HTMLButtonElement | null = null;
+  let watch: MutationObserver | null = null;
+  const dropChip = (): void => {
+    chip?.remove();
+    chip = null;
+    watch?.disconnect();
+    watch = null;
+  };
+  function announceCard(): void {
+    const frame = document.querySelector<HTMLElement>('#app');
+    if (!isPhone() || frame?.dataset.view !== 'tree') return;
+    const tab = frame.querySelector<HTMLButtonElement>('.view-tabs [data-view="card"]');
+    tab?.classList.add('has-news');
+    dropChip();
+    chip = document.createElement('button');
+    chip.type = 'button';
+    chip.className = 'relate-chip';
+    chip.textContent = 'See how they are related';
+    chip.addEventListener('click', () => tab?.click());
+    ui.overlay.append(chip);
+    watch = new MutationObserver(() => {
+      if (frame.dataset.view !== 'tree') dropChip();
+    });
+    watch.observe(frame, { attributes: true, attributeFilter: ['data-view'] });
   }
 
   function finish(): void {
@@ -307,11 +349,14 @@ export function install(app: App): void {
     markNodes();
     card?.remove();
     card = null;
+    dropChip();
     if (parseHash(location.hash).pair) writeHash(null);
   }
 
   async function play(idA: string, idB: string): Promise<void> {
     const run = ++generation;
+    showTreeView();
+    dropChip();
     clearDrawing();
     journey = null;
     markNodes();

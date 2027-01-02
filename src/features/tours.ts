@@ -1,7 +1,8 @@
 // "Surprise me" and guided tours: fly to a remarkable organism, or walk through a short story stop by stop.
 import { searchTaxa } from '../data/search';
-import type { App } from '../types';
+import type { App, TreeNode } from '../types';
 import './tours.css';
+import { anchorX, cameraLift, isPhone, showTreeView } from './phone/frame';
 import { CAVEAT, REMARKABLE, TOURS, type Remarkable, type Tour } from './tours/data';
 
 type Fetcher = (url: string) => Promise<unknown>;
@@ -106,6 +107,22 @@ export function createTours(app: App, options: ToursOptions = {}): ToursHandle {
     return element;
   };
 
+  /** On a phone the caption fills the foot of the tree: lift the taxon into the part that is left. */
+  const clearOfCaption = (node: TreeNode): void => {
+    if (!isPhone() || !card) return;
+    const at = app.view.positionOf(node);
+    if (!at) return;
+    const stage = app.ui.svg.getBoundingClientRect();
+    const lift = cameraLift(stage, card.getBoundingClientRect().top);
+    if (lift <= 0) return;
+    const k = app.view.transform.k;
+    const across = anchorX(stage.width, node.expanded);
+    app.view.panTo(
+      { x: at.x + (stage.width / 2 - across) / k, y: at.y + lift / k },
+      { duration: Math.round(app.view.duration * 1.5) },
+    );
+  };
+
   /* Surprise me */
   const showMessage = (text: string): void => {
     const element = newCard('Surprise me');
@@ -136,6 +153,7 @@ export function createTours(app: App, options: ToursOptions = {}): ToursHandle {
 
   async function surprise(): Promise<string | undefined> {
     const mine = ++token;
+    showTreeView();
     closeMenu();
     closeCard();
     for (let tried = 0; tried < remarkable.length; tried++) {
@@ -149,13 +167,15 @@ export function createTours(app: App, options: ToursOptions = {}): ToursHandle {
       }
       if (mine !== token) return undefined;
       if (!id) continue;
+      let node: TreeNode;
       try {
-        await app.focusTaxon(id);
+        node = await app.focusTaxon(id);
       } catch {
         continue;
       }
       if (mine !== token) return undefined;
       showSurprise(item);
+      clearOfCaption(node);
       return item.name;
     }
     if (mine === token)
@@ -174,12 +194,13 @@ export function createTours(app: App, options: ToursOptions = {}): ToursHandle {
     if (!stop.name) return;
     let missing = false;
     let count = 0;
+    let focused: TreeNode | undefined;
     try {
       const id = await resolve(stop.name, stop.rank);
       if (mine !== token) return;
       if (id) {
-        const node = await app.focusTaxon(id);
-        count = node.taxon.speciesCount;
+        focused = await app.focusTaxon(id);
+        count = focused.taxon.speciesCount;
       } else {
         missing = true;
       }
@@ -193,11 +214,13 @@ export function createTours(app: App, options: ToursOptions = {}): ToursHandle {
         ? 'This name is not in this release of the Catalogue of Life, so the tree stays where it is.'
         : undefined,
     );
+    if (focused) clearOfCaption(focused);
   }
 
   async function start(tourId: string): Promise<void> {
     const tour = tours.find((t) => t.id === tourId);
     if (!tour) return;
+    showTreeView();
     closeMenu();
     const element = newCard(tour.title);
     active = { tour, index: 0 };
@@ -231,6 +254,7 @@ export function createTours(app: App, options: ToursOptions = {}): ToursHandle {
         else dot.removeAttribute('aria-current');
         dot.replaceChildren(el('span', 'sr-only', `Stop ${i + 1}`));
       });
+      text.scrollTop = 0; // on a small phone a long text scrolls inside the card: start each stop at the top
       back.disabled = index === 0;
       next.textContent = index === tour.stops.length - 1 ? 'Finish' : 'Next';
     };
@@ -262,6 +286,7 @@ export function createTours(app: App, options: ToursOptions = {}): ToursHandle {
 
   function toggleMenu(): void {
     if (menu) return closeMenu();
+    showTreeView();
     const element = el('div', 'tours-menu');
     element.append(el('h2', 'tour-title', 'Guided tours'));
     const list = el('ul');

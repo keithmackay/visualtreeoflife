@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { App } from '../types';
 import { REMARKABLE, TOURS, type Tour } from './tours/data';
 import { createTours, resolveTaxonId } from './tours';
@@ -313,5 +313,95 @@ describe('a guided tour', () => {
     slow.get('Alpha')?.();
     await started;
     expect(overlay.querySelector('.tour-card')?.textContent).toContain('Second');
+  });
+});
+
+describe('on a phone', () => {
+  const stage = { top: 0, bottom: 500, left: 0, right: 390, width: 390, height: 500 };
+
+  function phoneApp() {
+    const ctx = makeApp();
+    const panTo = vi.fn();
+    const view = {
+      positionOf: () => ({ x: 1000, y: 600 }),
+      transform: { k: 0.5 },
+      duration: 420,
+      panTo,
+    };
+    Object.assign(ctx.app, { view });
+    Object.assign(ctx.app.ui, { svg: { getBoundingClientRect: () => stage } });
+    // The caption covers the lower 200 px of the 500 px stage.
+    const original = HTMLElement.prototype.getBoundingClientRect;
+    vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function (this: HTMLElement) {
+      return this.classList.contains('tour-card')
+        ? ({ top: 300, bottom: 495, left: 8, right: 382, width: 374, height: 195 } as DOMRect)
+        : original.call(this);
+    });
+    return { ...ctx, panTo };
+  }
+
+  beforeEach(() => {
+    vi.stubGlobal('matchMedia', (query: string) => ({ matches: query === '(max-width: 760px)' }));
+  });
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    vi.restoreAllMocks();
+    document.body.innerHTML = '';
+  });
+
+  it('lifts the taxon clear of the caption after flying to a tour stop', async () => {
+    const { app, overlay, panTo } = phoneApp();
+    const t = createTours(app, { tours: [tour], resolve });
+    await t.start('t');
+    await flush();
+    expect(card(overlay)).not.toBeNull();
+    expect(panTo).toHaveBeenCalledTimes(1);
+    // Covered 200 px, so 100 px up; at zoom 0.5 that is 200 layout units. The node is not expanded, so it sits
+    // at 30% across (117 px) and the camera centre (195 px) is 78 px, or 156 units, to its right.
+    expect(panTo.mock.calls[0]![0]).toEqual({ x: 1000 + 156, y: 600 + 200 });
+  });
+
+  it('does the same for Surprise me', async () => {
+    const { app, panTo } = phoneApp();
+    const t = createTours(app, {
+      remarkable: [{ name: 'One', common: 'first', hook: 'The first remarkable thing.' }],
+      resolve,
+      random: () => 0,
+    });
+    await t.surprise();
+    expect(panTo).toHaveBeenCalledTimes(1);
+  });
+
+  it('leaves the camera alone for a stop with no taxon', async () => {
+    const { app, panTo } = phoneApp();
+    const t = createTours(app, { tours: [tour], resolve });
+    await t.start('t');
+    await flush();
+    await t.next(); // Beta: not found, the tree stays put
+    await t.next(); // Third: no taxon
+    panTo.mockClear();
+    await t.back();
+    await t.back();
+    expect(panTo).toHaveBeenCalledTimes(1); // only Alpha, back at the start
+  });
+
+  it('shows each stop of a long caption from its top', async () => {
+    const { app } = phoneApp();
+    const set = vi.spyOn(Element.prototype, 'scrollTop', 'set');
+    const t = createTours(app, { tours: [tour], resolve });
+    await t.start('t');
+    await t.next();
+    expect(set).toHaveBeenCalledWith(0);
+    expect(set.mock.calls.length).toBeGreaterThanOrEqual(2);
+  });
+
+  it('comes back to the tree when a tour starts from the card tab', async () => {
+    document.body.innerHTML =
+      '<div id="app" data-view="card"><nav class="view-tabs"><button data-view="tree"></button></nav></div>';
+    const clicked = vi.fn();
+    document.querySelector('[data-view="tree"]')!.addEventListener('click', clicked);
+    const { app } = phoneApp();
+    await createTours(app, { tours: [tour], resolve }).start('t');
+    expect(clicked).toHaveBeenCalled();
   });
 });
