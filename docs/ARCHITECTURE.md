@@ -53,6 +53,21 @@ The look a visitor picks is remembered in the `look` cookie for a year (`chooseT
 
 A skin is `src/themes/<id>.css`: the design tokens under `:root[data-theme='<id>']`, plus any rules of its own scoped the same way. The tokens are listed at the top of `src/styles/base.css`. Colours and fonts anywhere else in the app come only from tokens, so every feature works in every skin. A skin never changes layout metrics the view depends on (row height, column width). Decoration that needs markup (SVG filters, textures) goes in CSS (`background-image`, data URIs) or in `src/themes/<id>.ts`, a feature-style module the skin's task may add under `src/features/skin-<id>.ts`.
 
+## Checking the tree's accuracy
+
+`npm run audit` (`scripts/audit.mjs`, pure helpers in `scripts/audit-lib.mjs`, tested in `src/audit-lib.test.ts`) compares what the site draws with the live Catalogue of Life. It exits non-zero if a check fails, so it can gate a deploy; it also writes `audit-report.json` (git-ignored). Options: `--full` (every snapshot branch, not about 60), `--sample N`, `--random N` (random species, default 10), `--seed N` (every random choice, so a run can be repeated). It makes at most 4 requests at once, names visualtreeoflife.org in its User-Agent and retries with backoff.
+
+1. **Snapshot freshness**: `release` in `public/snapshot.json` against `key` of `/dataset/3LR`. If they differ, run `npm run snapshot`.
+2. **Snapshot content**: for the roots, every kingdom and a seeded sample of the other branches, the stored children against the live `/tree/{id}/children`: added, removed and changed taxa (id, name, rank, extinct flag, child and species counts).
+3. **Path assembly**: for the organisms in `scripts/audit-taxa.json` plus random species reached by walking down random children, the path is built as the site does it (`TreeModel.revealLineage` and `revealPath` over `withSnapshot(createColSource())`) and compared, id by id and in order, with `/taxon/{id}/classification`. Each node's parent in our tree must also equal `parentId` from `/taxon/{id}`.
+4. **Second opinion** (never a failure): where the GBIF backbone puts the curated organisms differently from kingdom to genus. Those are differences between authorities, or a name resolved to a homonym; they are not errors in the tree.
+
+The audit loads the site's own TypeScript (`model.ts`, `snapshot.ts`, `col.ts`) through Vite's module loader, because `model.ts` has a constructor parameter property that `node --experimental-strip-types` cannot read and Node 26 has no transform flag.
+
+What it proves: the snapshot is the release the Catalogue now serves, it matches the live children on the branches it sampled, and on the paths it tried our assembly (paging, de-duplication, snapshot slicing) agrees with a second endpoint of the same API. What it does not prove: that the Catalogue of Life is right (its classification is one of several, and GBIF, for one, differs), that branches outside the sample are unchanged (use `--full`), or that the drawing is correct; both reads come from the same service, so an error the Catalogue makes in both is invisible. It also tests curated organisms the Catalogue actually holds: it has few fossils, so the extinct ones are recent extinctions.
+
+The audit can be run before each deploy or on a schedule; that choice, and any workflow for it, is left to the maintainer.
+
 ## Rules for contributors (human or agent)
 
 - No new runtime dependencies without need; `d3` is installed. Do not change `package.json` or `package-lock.json` unless the task says so.
