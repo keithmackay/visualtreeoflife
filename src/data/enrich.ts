@@ -1,6 +1,7 @@
 // What the Catalogue of Life does not hold about a taxon: a picture, a common name, a short description,
-// a conservation status. Wikipedia gives the summary, iNaturalist the licensed photo and IUCN status,
-// and the Catalogue of Life's own vernacular names fill in a common name when neither has one.
+// a conservation status. Wikipedia gives the summary, iNaturalist or Wikimedia Commons the licensed photo
+// (only ever one whose licence allows reuse) and iNaturalist the IUCN status; the Catalogue of Life's own
+// vernacular names fill in a common name when neither has one.
 import type { Taxon } from '../types';
 import { COL_API } from './col';
 
@@ -13,16 +14,28 @@ export type Conservation =
   | 'near-threatened'
   | 'least-concern';
 
+/** A picture we may show, with everything its credit line needs. */
+export interface EnrichedImage {
+  url: string;
+  /** Who made the picture; absent when the source names nobody. */
+  creator?: string;
+  /** The licence, readable ("CC BY-SA 4.0"). */
+  licence: string;
+  licenceUrl: string;
+  /** Where the picture lives ("iNaturalist", "Wikimedia Commons") and the address of its own page there. */
+  sourceName: string;
+  sourceUrl: string;
+}
+
 export interface Enrichment {
   commonName?: string;
   summary?: string;
-  imageUrl?: string;
-  /** Who made the image, as the source words it. */
-  imageCredit?: string;
-  /** The image's licence, readable ("CC BY-NC"). */
-  imageLicense?: string;
-  /** A page to read more on. */
+  /** Absent when no freely licensed picture was found. */
+  image?: EnrichedImage;
+  /** The Wikipedia article the summary comes from; when Wikipedia gave none, any page to read more on. */
   url?: string;
+  /** The checklist the Catalogue of Life took this taxon from ("World Register of Marine Species"). */
+  classificationSource?: string;
   conservation?: Conservation;
   /** The IUCN Red List code of `conservation` ("EN"), when iNaturalist gave one. */
   iucn?: string;
@@ -48,7 +61,11 @@ export function conservationLabel(status: Conservation): string {
 }
 
 export function iucnCode(status: Conservation): string {
-  return Object.entries(STATUS).find(([, s]) => s.conservation === status)?.[0].toUpperCase() ?? '';
+  return (
+    Object.entries(STATUS)
+      .find(([, s]) => s.conservation === status)?.[0]
+      .toUpperCase() ?? ''
+  );
 }
 
 /** "cc-by-nc" → "CC BY-NC"; "cc0" → "CC0". */
@@ -60,10 +77,75 @@ export function formatLicense(code: string | null | undefined): string | undefin
   return `CC ${lower.slice(3).toUpperCase()}`;
 }
 
+/**
+ * The only licences we show a picture under: Creative Commons CC0, BY, BY-SA, BY-NC and BY-NC-SA, and public domain.
+ * The site is non-commercial and changes nothing, so NC is acceptable; ND is refused to keep the rule simple.
+ * No licence, an unknown one or "all rights reserved" means no picture.
+ */
+const REUSE_LICENCES = ['cc0', 'cc-by', 'cc-by-sa', 'cc-by-nc', 'cc-by-nc-sa'];
+
+// Only these public-domain wordings (iNaturalist "pd", Commons tags such as "PD-old-100"); anything else is unknown.
+const PUBLIC_DOMAIN = /^(?:pd|pdm|public-domain|pd-old(?:-\d+)?|pd-art|pd-us|pd-usgov|pd-self)$/;
+const CREATIVE_COMMONS = /^(cc0|cc-zero|cc-by(?:-nc)?(?:-sa)?)(?:-(\d(?:\.\d)?))?$/;
+
+export interface UsableLicence {
+  /** Readable: "CC BY-SA 4.0". */
+  licence: string;
+  /** The deed on creativecommons.org. */
+  licenceUrl: string;
+}
+
+/**
+ * Whether a licence, worded as iNaturalist ("cc-by-nc") or Wikimedia Commons ("CC BY-SA 4.0", "Public domain") do,
+ * lets us show the picture. Gives its readable name and deed address, or undefined to refuse.
+ */
+export function usablePhoto(code: string | null | undefined): UsableLicence | undefined {
+  const key = code
+    ?.trim()
+    .toLowerCase()
+    .replace(/[\s_]+/g, '-');
+  if (!key) return undefined;
+  if (PUBLIC_DOMAIN.test(key)) {
+    return {
+      licence: 'Public domain',
+      licenceUrl: 'https://creativecommons.org/publicdomain/mark/1.0/',
+    };
+  }
+  const match = CREATIVE_COMMONS.exec(key);
+  if (!match) return undefined;
+  const family = match[1] === 'cc-zero' ? 'cc0' : match[1]!;
+  if (!REUSE_LICENCES.includes(family)) return undefined;
+  if (family === 'cc0')
+    return {
+      licence: 'CC0',
+      licenceUrl: 'https://creativecommons.org/publicdomain/zero/1.0/',
+    };
+  const terms = family.slice(3);
+  const version = match[2];
+  return {
+    licence: `CC ${terms.toUpperCase()}${version ? ` ${version}` : ''}`,
+    // iNaturalist names no version; its deeds are the current 4.0 ones.
+    licenceUrl: `https://creativecommons.org/licenses/${terms}/${version ?? '4.0'}/`,
+  };
+}
+
+/** The text of an HTML fragment, never markup: parsed inertly (nothing runs or loads) and read back as text. */
+function plainText(html: string | undefined): string | undefined {
+  if (!html) return undefined;
+  const bare = html.replace(/<(script|style)\b[^>]*>[\s\S]*?<\/\1\s*>/gi, '');
+  const text =
+    typeof DOMParser === 'undefined'
+      ? bare.replace(/<[^>]*>/g, '')
+      : (new DOMParser().parseFromString(bare, 'text/html').body.textContent ?? '');
+  return text.replace(/\s+/g, ' ').trim() || undefined;
+}
+
 type FetchJson = (url: string) => Promise<unknown>;
 
 const defaultFetchJson: FetchJson = async (url) => {
-  const response = await fetch(url, { headers: { Accept: 'application/json' } });
+  const response = await fetch(url, {
+    headers: { Accept: 'application/json' },
+  });
   if (!response.ok) throw new Error(`${response.status} for ${url}`);
   return response.json();
 };
@@ -92,13 +174,64 @@ interface WikiSummary {
   content_urls?: { desktop?: { page?: string } };
 }
 
+interface InatPhoto {
+  id?: number;
+  medium_url?: string;
+  attribution?: string;
+  attribution_name?: string | null;
+  license_code?: string | null;
+}
+
 interface InatTaxon {
+  id?: number;
   name?: string;
   preferred_common_name?: string;
-  default_photo?: { medium_url?: string; attribution?: string; license_code?: string | null } | null;
+  default_photo?: InatPhoto | null;
+  taxon_photos?: { photo?: InatPhoto | null }[];
   conservation_status?: { status?: string } | null;
   extinct?: boolean;
   wikipedia_url?: string | null;
+}
+
+interface CommonsAnswer {
+  query?: {
+    pages?: Record<
+      string,
+      {
+        imageinfo?: {
+          descriptionurl?: string;
+          extmetadata?: Record<string, { value?: string } | undefined>;
+        }[];
+      }
+    >;
+  };
+}
+
+/** The photo as iNaturalist credits it, when its licence lets us show it. */
+function inatImage(photo: InatPhoto | null | undefined): EnrichedImage | undefined {
+  const licence = usablePhoto(photo?.license_code);
+  if (!photo || !licence || !photo.medium_url || photo.id === undefined) return undefined;
+  return {
+    url: photo.medium_url,
+    creator: photo.attribution_name || photo.attribution || undefined,
+    ...licence,
+    sourceName: 'iNaturalist',
+    sourceUrl: `https://www.inaturalist.org/photos/${photo.id}`,
+  };
+}
+
+const COMMONS_THUMBNAIL =
+  /^https:\/\/upload\.wikimedia\.org\/wikipedia\/commons\/(?:thumb\/)?[0-9a-f]\/[0-9a-f]{2}\/([^/]+)/;
+
+/** The Commons file behind a Wikipedia thumbnail; undefined for files held only on English Wikipedia. */
+function commonsFileName(thumbnail: string): string | undefined {
+  const name = COMMONS_THUMBNAIL.exec(thumbnail)?.[1];
+  if (!name) return undefined;
+  try {
+    return decodeURIComponent(name);
+  } catch {
+    return undefined;
+  }
 }
 
 export function createEnricher(options: EnricherOptions = {}): Enricher {
@@ -125,59 +258,110 @@ export function createEnricher(options: EnricherOptions = {}): Enricher {
     return run;
   };
 
-  async function fromWikipedia(taxon: Taxon): Promise<Enrichment> {
+  async function fromWikipedia(taxon: Taxon): Promise<{ enrichment: Enrichment; thumbnail?: string }> {
     const title = encodeURIComponent(taxon.name.replace(/ /g, '_'));
     const page = (await fetchJson(`https://en.wikipedia.org/api/rest_v1/page/summary/${title}`)) as WikiSummary;
-    if (page.type === 'disambiguation') return {};
+    if (page.type === 'disambiguation') return { enrichment: {} };
     return {
-      commonName: page.title && page.title !== taxon.name ? page.title : undefined,
-      summary: page.extract,
-      imageUrl: page.thumbnail?.source,
-      url: page.content_urls?.desktop?.page,
+      enrichment: {
+        commonName: page.title && page.title !== taxon.name ? page.title : undefined,
+        summary: page.extract,
+        url: page.content_urls?.desktop?.page,
+      },
+      thumbnail: page.thumbnail?.source,
+    };
+  }
+
+  /** The Commons file behind a Wikipedia thumbnail with its licence and credit; refused unless the licence allows reuse. */
+  async function fromCommons(thumbnail: string): Promise<EnrichedImage | undefined> {
+    const file = commonsFileName(thumbnail);
+    if (!file) return undefined;
+    const url =
+      'https://commons.wikimedia.org/w/api.php?action=query&prop=imageinfo&iiprop=extmetadata%7Curl&format=json&origin=*' +
+      `&titles=${encodeURIComponent(`File:${file}`)}`;
+    const answer = (await fetchJson(url)) as CommonsAnswer;
+    const info = Object.values(answer.query?.pages ?? {})[0]?.imageinfo?.[0];
+    const meta = info?.extmetadata;
+    const licence = usablePhoto(meta?.LicenseShortName?.value);
+    if (!info || !licence || !info.descriptionurl?.startsWith('https://')) return undefined;
+    const declared = plainText(meta?.LicenseUrl?.value);
+    return {
+      url: thumbnail,
+      creator: plainText(meta?.Artist?.value) ?? plainText(meta?.Credit?.value),
+      licence: plainText(meta?.LicenseShortName?.value) ?? licence.licence,
+      licenceUrl: declared?.startsWith('https://creativecommons.org/') ? declared : licence.licenceUrl,
+      sourceName: 'Wikimedia Commons',
+      sourceUrl: info.descriptionurl,
     };
   }
 
   async function fromInaturalist(taxon: Taxon): Promise<Enrichment> {
     const url = `https://api.inaturalist.org/v1/taxa?q=${encodeURIComponent(taxon.name)}&per_page=5`;
-    const body = (await politely(() => fetchJson(url))) as { results?: InatTaxon[] };
+    const body = (await politely(() => fetchJson(url))) as {
+      results?: InatTaxon[];
+    };
     const match = body.results?.find((result) => result.name === taxon.name);
     if (!match) return {};
     const code = match.conservation_status?.status;
     const conservation = conservationFromIucn(code) ?? (match.extinct ? 'extinct' : undefined);
+    let image = inatImage(match.default_photo);
+    if (!image) {
+      // The default photo is refused: take the first usable one of the taxon's others; if the search answer's
+      // photos give none, ask the taxon itself before giving up.
+      const firstUsable = (photos: InatTaxon['taxon_photos']): EnrichedImage | undefined => {
+        for (const entry of photos ?? []) {
+          const found = inatImage(entry.photo);
+          if (found) return found;
+        }
+        return undefined;
+      };
+      image = firstUsable(match.taxon_photos);
+      if (!image && match.id !== undefined) {
+        const one = (await politely(() => fetchJson(`https://api.inaturalist.org/v1/taxa/${match.id}`))) as {
+          results?: InatTaxon[];
+        };
+        image = firstUsable(one.results?.[0]?.taxon_photos);
+      }
+    }
     return {
       commonName: match.preferred_common_name || undefined,
-      imageUrl: match.default_photo?.medium_url || undefined,
-      imageCredit: match.default_photo?.attribution || undefined,
-      imageLicense: formatLicense(match.default_photo?.license_code),
+      image,
       url: match.wikipedia_url || undefined,
       conservation,
       iucn: conservation && code && conservationFromIucn(code) ? code.toUpperCase() : undefined,
     };
   }
 
-  async function fromCatalogue(taxon: Taxon): Promise<string | undefined> {
+  async function fromCatalogue(taxon: Taxon): Promise<{ commonName?: string; source?: string }> {
     const info = (await fetchJson(`${COL_API}/taxon/${encodeURIComponent(taxon.id)}/info`)) as {
       vernacularNames?: { vernacularName?: string; language?: string }[];
+      source?: string | { title?: string; alias?: string; citation?: string } | null;
     };
     const names = info.vernacularNames ?? [];
-    return (names.find((n) => n.language === 'eng') ?? names[0])?.vernacularName;
+    const { source } = info;
+    const text = typeof source === 'string' ? source : source?.title || source?.alias || source?.citation;
+    return {
+      commonName: (names.find((n) => n.language === 'eng') ?? names[0])?.vernacularName,
+      source: text?.trim() || undefined,
+    };
   }
 
   async function gather(taxon: Taxon): Promise<Enrichment> {
-    const [wiki, inat] = await Promise.all([
-      fromWikipedia(taxon).catch((): Enrichment => ({})),
+    const [wiki, inat, catalogue] = await Promise.all([
+      fromWikipedia(taxon).catch((): { enrichment: Enrichment; thumbnail?: string } => ({
+        enrichment: {},
+      })),
       fromInaturalist(taxon).catch((): Enrichment => ({})),
+      fromCatalogue(taxon).catch((): { commonName?: string; source?: string } => ({})),
     ]);
-    let commonName = inat.commonName ?? wiki.commonName;
-    if (!commonName) commonName = await fromCatalogue(taxon).catch(() => undefined);
-    const hasPhoto = inat.imageUrl !== undefined;
+    let image = inat.image;
+    if (!image && wiki.thumbnail) image = await fromCommons(wiki.thumbnail).catch(() => undefined);
     return {
-      commonName,
-      summary: wiki.summary,
-      imageUrl: inat.imageUrl ?? wiki.imageUrl,
-      imageCredit: hasPhoto ? inat.imageCredit : undefined,
-      imageLicense: hasPhoto ? inat.imageLicense : undefined,
-      url: wiki.url ?? inat.url,
+      commonName: inat.commonName ?? wiki.enrichment.commonName ?? catalogue.commonName,
+      summary: wiki.enrichment.summary,
+      image,
+      url: wiki.enrichment.url ?? inat.url,
+      classificationSource: catalogue.source,
       conservation: inat.conservation,
       iucn: inat.iucn,
     };
