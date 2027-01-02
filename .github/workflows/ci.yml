@@ -1,6 +1,6 @@
 name: CI
 
-# Pull requests only: the PR run already tests the merge result, so main is not run again.
+# Pull requests only: deploy.yml runs the same checks on main before it publishes.
 on:
   pull_request:
     paths-ignore:
