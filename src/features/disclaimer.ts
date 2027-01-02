@@ -16,6 +16,15 @@ function link(text: string, href: string): HTMLAnchorElement {
   return a;
 }
 
+/** Opens the Sources and credits dialog (src/features/about.ts), which listens for data-sources. */
+function sourcesLink(): HTMLAnchorElement {
+  const a = document.createElement('a');
+  a.href = '#sources';
+  a.dataset.sources = '';
+  a.textContent = 'Sources and credits';
+  return a;
+}
+
 export function install(app: App): void {
   const note = document.createElement('footer');
   note.className = 'disclaimer';
@@ -26,6 +35,8 @@ export function install(app: App): void {
     link('mine', AUTHOR_URL),
     '. ',
     link('Share issues here', ISSUES_URL),
+    '. ',
+    sourcesLink(),
     '.',
   );
   app.ui.side.append(note);
