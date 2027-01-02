@@ -17,7 +17,7 @@ A static single-page app: Vite, TypeScript, D3 (SVG), no UI framework. All data 
 ```
 src/main.ts            builds the page frame, model and view, then installs every feature
 src/types.ts           Taxon, TreeNode, TaxonSource, App, Feature
-src/bus.ts             typed events: hover, select, rendered, theme
+src/bus.ts             typed events: hover, select, rendered, theme, reset
 src/data/col.ts        Catalogue of Life client (TaxonSource)
 src/data/snapshot.ts   withSnapshot(source): answers the upper tree from public/snapshot.json, the rest live
 src/data/enrich.ts     enrich(taxon) → picture, common name, summary, conservation status

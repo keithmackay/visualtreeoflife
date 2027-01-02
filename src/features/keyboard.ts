@@ -27,7 +27,7 @@ export function nextVisible(root: TreeNode, node: TreeNode, direction: Direction
   return undefined;
 }
 const isTyping = (target: EventTarget | null): boolean => target instanceof HTMLInputElement || target instanceof HTMLTextAreaElement || (target instanceof HTMLElement && target.isContentEditable);
-function refocus(app: App, node: TreeNode | null): void { if (document.activeElement === document.body || app.ui.svg.contains(document.activeElement)) app.view.elementOf(node ?? app.model.root)?.focus(); }
+function refocus(app: App, node: TreeNode | null): void { if (document.activeElement === document.body || app.ui.svg.contains(document.activeElement)) app.view.elementOf(node ?? app.model.root)?.focus({ preventScroll: true }); }
 export function install(app: App): void {
   let selected: TreeNode | null = null;
   app.bus.on('select', (node) => { selected = node; refocus(app, node); }); app.bus.on('rendered', () => refocus(app, selected));

@@ -132,6 +132,7 @@ export function install(app: App): void {
     mark();
   };
   app.bus.on('rendered', mark);
+  app.bus.on('reset', () => setMarked([]));
 
   /** Closes the whole tree, then opens it to every match at once and fits them in view. */
   const showAll = async (found: SearchHit[]): Promise<void> => {

@@ -466,6 +466,10 @@ export function install(app: App): void {
       if (taxon !== null && journey) return restoreSelection(taxon);
     });
   });
+  // Reset closes the whole tree: the relationship, its card and its place in the address go with it.
+  bus.on('reset', () => {
+    if (journey || card) clear();
+  });
   window.addEventListener('hashchange', () => {
     const { pair } = parseHash(location.hash);
     if (!pair) {

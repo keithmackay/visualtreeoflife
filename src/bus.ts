@@ -10,6 +10,8 @@ export interface Events {
   rendered: undefined;
   /** The skin changed; the payload is the theme id. */
   theme: string;
+  /** The visitor asked to start again: every branch is closing; drop anything drawn over the tree. */
+  reset: undefined;
 }
 
 type Handler<T> = (payload: T) => void;
