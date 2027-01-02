@@ -36,8 +36,10 @@ The upper levels of the tree (down to the orders) ship with the site as `public/
 
 ```sh
 npm run snapshot   # rewrites public/snapshot.json (about 900 requests, a minute or two)
-npm run deploy     # builds and publishes to Cloudflare (visualtreeoflife.org)
+npm run deploy     # builds and publishes to Cloudflare by hand (visualtreeoflife.org)
 ```
+
+A push to `main` publishes by itself once its tests pass; see [docs/DEPLOY.md](docs/DEPLOY.md).
 
 `www.visualtreeoflife.org` redirects to the bare domain through a redirect rule in the Cloudflare dashboard, not through this repository.
 
