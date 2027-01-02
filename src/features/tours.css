@@ -160,3 +160,59 @@
     }
   }
 }
+
+/* Phone: a compact caption over the foot of the tree (tours.ts lifts the taxon clear of it), finger-sized buttons. */
+@media (max-width: 760px) {
+  .tour-card,
+  .tours-menu {
+    padding: 10px 12px;
+  }
+
+  .tour-card {
+    bottom: 8px;
+    width: calc(100% - 16px);
+    max-height: 60%;
+    /* Only the text scrolls, so the buttons and the dots are always on screen. */
+    display: flex;
+    flex-direction: column;
+  }
+
+  .tour-card > * {
+    flex: none;
+  }
+
+  .tour-card .tour-text {
+    flex: 0 1 auto;
+    min-height: 3em;
+    overflow-y: auto;
+  }
+
+  .tours-menu {
+    left: 8px;
+    top: 8px;
+    width: calc(100% - 16px);
+    max-height: calc(100% - 16px);
+  }
+
+  .tour-card .tour-title {
+    font-size: 17px;
+  }
+
+  .tour-card .tour-text {
+    font-size: 15px;
+    line-height: 1.4;
+  }
+
+  .tour-dots {
+    gap: 8px;
+  }
+
+  .tour-card button {
+    min-height: 44px;
+    padding: 6px 16px;
+  }
+
+  .tour-pick {
+    min-height: 44px;
+  }
+}

@@ -6,7 +6,8 @@ import type { TreeView } from '../tree/view';
 import type { App, Taxon, TaxonSource, TreeNode } from '../types';
 import { install } from './relate';
 
-vi.mock('../data/enrich', () => ({
+vi.mock('../data/enrich', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../data/enrich')>()),
   enrich: async (taxon: Taxon) => {
     if (taxon.id === 'artiodactyla') return { commonName: 'Even-toed ungulate' };
     if (taxon.id !== 'whale') return {};
@@ -193,6 +194,18 @@ describe('relate feature', () => {
     expect(location.hash).toBe('#relate=whale,hippo');
   });
 
+  it('refuses an example the Catalogue does not list, rather than compare the nearest name', async () => {
+    const near = { usage: { id: 'sole', name: { scientificName: 'Glyptocephalus zachirus', rank: 'species' } } };
+    const fresh = fakeApp();
+    Object.assign(fresh.source, { fetchJson: async () => ({ result: [near] }) });
+    install(fresh);
+    const panel = fresh.ui.overlay.querySelector<HTMLElement>('.relate-panel')!;
+    [...panel.querySelectorAll('button')].find((b) => b.textContent === 'dodo and pigeon')!.click();
+    await flush();
+    expect(panel.querySelector('.relate-status')!.textContent).toContain('lists no');
+    expect(fresh.ui.side.querySelector('.relate-card')).toBeNull();
+  });
+
   it('keeps the path through re-renders and hides links that leave the view', async () => {
     const app = await start('#relate=whale,hippo');
     app.view.render();
@@ -300,5 +313,104 @@ describe('relate feature', () => {
     window.dispatchEvent(new HashChangeEvent('hashchange'));
     await flush();
     expect(app.ui.side.querySelector('.relate-card')?.textContent).toContain('Both picks are Whale');
+  });
+});
+
+describe('relate feature on a phone', () => {
+  async function startOnPhone(hash: string, view: 'tree' | 'card' = 'tree') {
+    vi.stubGlobal('matchMedia', (query: string) => ({
+      matches: query.includes('reduce') || query === '(max-width: 760px)',
+      media: query,
+    }));
+    history.replaceState(null, '', hash);
+    const app = fakeApp();
+    const frame = document.createElement('div');
+    frame.id = 'app';
+    frame.dataset.view = view;
+    frame.innerHTML =
+      '<nav class="view-tabs"><button data-view="tree"></button><button data-view="card"></button></nav>';
+    document.body.append(frame);
+    const tabs = Object.fromEntries(
+      [...frame.querySelectorAll<HTMLButtonElement>('button')].map((b) => [b.dataset.view!, b]),
+    ) as Record<'tree' | 'card', HTMLButtonElement>;
+    // As phone.ts does: a tab switches the view and clears its dot.
+    for (const [name, tab] of Object.entries(tabs))
+      tab.addEventListener('click', () => {
+        frame.dataset.view = name;
+        tab.classList.remove('has-news');
+      });
+    install(app);
+    await app.model.expand(app.model.root);
+    app.view.render();
+    await flush();
+    return { app, frame, tabs };
+  }
+
+  it('tells the visitor the result is on the Card tab when the journey ends', async () => {
+    const { app, frame, tabs } = await startOnPhone('#relate=whale,hippo');
+    expect(app.ui.side.querySelector('.relate-card')).not.toBeNull();
+    expect(tabs.card.classList.contains('has-news')).toBe(true);
+    const chip = app.ui.overlay.querySelector<HTMLButtonElement>('.relate-chip')!;
+    expect(chip.textContent).toContain('related');
+    chip.click();
+    await flush();
+    expect(frame.dataset.view).toBe('card');
+    expect(app.ui.overlay.querySelector('.relate-chip')).toBeNull();
+  });
+
+  it('removes the prompt when the relationship is cleared', async () => {
+    const { app } = await startOnPhone('#relate=whale,hippo');
+    expect(app.ui.overlay.querySelector('.relate-chip')).not.toBeNull();
+    app.ui.side.querySelector<HTMLButtonElement>('.relate-card button:last-of-type')!.click();
+    expect(app.ui.overlay.querySelector('.relate-chip')).toBeNull();
+  });
+
+  it('takes the dot off the Card tab when the relationship is cleared from the tree', async () => {
+    const { app, tabs } = await startOnPhone('#relate=whale,hippo');
+    expect(tabs.card.classList.contains('has-news')).toBe(true);
+    app.ui.side.querySelector<HTMLButtonElement>('.relate-card button:last-of-type')!.click();
+    expect(tabs.card.classList.contains('has-news')).toBe(false);
+  });
+
+  it('goes back to the tree when a journey is played from the card tab', async () => {
+    const { app, frame, tabs } = await startOnPhone('#', 'card');
+    history.replaceState(null, '', '#relate=whale,hippo');
+    window.dispatchEvent(new HashChangeEvent('hashchange'));
+    await flush();
+    expect(frame.dataset.view).toBe('tree');
+    expect(tabs.card.classList.contains('has-news')).toBe(true);
+    expect(app.ui.overlay.querySelector('.relate-chip')).not.toBeNull();
+  });
+
+  it('opens the pickers on the tree, not behind the card tab', async () => {
+    const { app, frame } = await startOnPhone('#', 'card');
+    const toggle = [...app.ui.toolbar.querySelectorAll('button')].find((b) =>
+      b.textContent?.includes('How are they related?'),
+    )!;
+    toggle.click();
+    expect(frame.dataset.view).toBe('tree');
+  });
+
+  it('writes the label at the shared group to the right of its ring so it is not clipped', async () => {
+    const { app } = await startOnPhone('#relate=whale,hippo');
+    const label = app.svg.querySelector('.relate-label')!;
+    expect(label.getAttribute('text-anchor')).toBe('start');
+  });
+
+  it('ends on the shared group at a readable zoom instead of fitting the whole route', async () => {
+    const { app } = await startOnPhone('#relate=whale,hippo');
+    expect(app.view.fit).not.toHaveBeenCalled();
+    expect(app.view.centerOn).toHaveBeenLastCalledWith(
+      expect.objectContaining({ taxon: expect.objectContaining({ id: 'artiodactyla' }) }),
+      { scale: 0.82 },
+    );
+  });
+
+  it('shows no prompt on a wide screen', async () => {
+    const app = await start('#relate=whale,hippo');
+    expect(app.ui.side.querySelector('.relate-card')).not.toBeNull();
+    expect(app.ui.overlay.querySelector('.relate-chip')).toBeNull();
+    expect(app.svg.querySelector('.relate-label')?.getAttribute('text-anchor')).toBe('middle');
+    expect(app.view.fit).toHaveBeenCalled();
   });
 });

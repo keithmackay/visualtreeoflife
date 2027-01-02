@@ -1,11 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import type { Taxon } from '../types';
-import { conservationFromIucn, conservationLabel, createEnricher, formatLicense, usablePhoto } from './enrich';
+import { conservationFromIucn, conservationLabel, createEnricher, formatLicense, kingdomOf, usablePhoto } from './enrich';
 
-const taxon = (id: string, name: string, extinct = false): Taxon => ({
+const taxon = (id: string, name: string, extinct = false, rank = 'species'): Taxon => ({
   id,
   name,
-  rank: 'species',
+  rank,
   extinct,
   speciesCount: 1,
   childCount: 0,
@@ -105,7 +105,7 @@ describe('enrich', () => {
       conservation: 'endangered',
       iucn: 'EN',
     });
-    expect(urls.some((u) => u.includes('q=Panthera%20tigris&per_page=5'))).toBe(true);
+    expect(urls.some((u) => u.includes('q=Panthera%20tigris&per_page=30'))).toBe(true);
   });
 
   it('only accepts the result whose name equals the taxon name exactly', async () => {
@@ -344,6 +344,111 @@ describe('enrich', () => {
       ...instant,
     })(taxon('t', 'Panthera tigris'));
     expect(richResult.commonName).toBe('Tiger');
+  });
+
+  describe('namesakes', () => {
+    const article = (title: string, description: string, extract: string) => ({
+      type: 'standard',
+      title,
+      description,
+      extract,
+      content_urls: { desktop: { page: `https://en.wikipedia.org/wiki/${title.replace(/ /g, '_')}` } },
+    });
+    const king = article(
+      'Danaus',
+      'King of Libya in Greek mythology',
+      'In Greek mythology, Danaus was the king of Libya. His myth is a foundation legend of Argos.',
+    );
+    const butterflies = article(
+      'Danaus (butterfly)',
+      'Genus of butterflies',
+      'Danaus, commonly called tigers, milkweeds, monarchs, wanderers, and queens, is a genus of butterflies.',
+    );
+    const genus = taxon('d', 'Danaus', false, 'genus');
+    const inatDanaus = {
+      name: 'Danaus',
+      rank: 'genus',
+      iconic_taxon_name: 'Insecta',
+      preferred_common_name: 'Tiger Milkweed Butterflies',
+    };
+
+    it('turns down an article on something else and follows the one iNaturalist links', async () => {
+      const { fetchJson } = fakeFetch({
+        'summary/Danaus_(butterfly)': butterflies,
+        'summary/Danaus': king,
+        'inaturalist.org': {
+          results: [{ ...inatDanaus, wikipedia_url: 'http://en.wikipedia.org/wiki/Danaus_(butterfly)' }],
+        },
+      });
+      const result = await createEnricher({ fetchJson, ...instant })(genus);
+      expect(result.summary).toContain('genus of butterflies');
+      expect(result.url).toBe('https://en.wikipedia.org/wiki/Danaus_(butterfly)');
+      expect(result.commonName).toBe('Tiger Milkweed Butterflies');
+    });
+
+    it('tries "(genus)" when nothing is linked, and a title in brackets is no common name', async () => {
+      const { fetchJson } = fakeFetch({
+        'summary/Danaus_(genus)': { ...butterflies, title: 'Danaus (genus)' },
+        'summary/Danaus': king,
+        'inaturalist.org': { results: [] },
+        '/info': { vernacularNames: [] },
+      });
+      const result = await createEnricher({ fetchJson, ...instant })(genus);
+      expect(result.summary).toContain('genus of butterflies');
+      expect(result.commonName).toBeUndefined();
+    });
+
+    it('says nothing, and links nowhere, rather than describe the king', async () => {
+      const { fetchJson } = fakeFetch({
+        'summary/Danaus_(genus)': new Error('404'),
+        'summary/Danaus': king,
+        'inaturalist.org': { results: [{ ...inatDanaus, wikipedia_url: 'https://en.wikipedia.org/wiki/Danaus' }] },
+      });
+      const result = await createEnricher({ fetchJson, ...instant })(genus);
+      expect(result.summary).toBeUndefined();
+      expect(result.url).toBeUndefined();
+      expect(result.commonName).toBe('Tiger Milkweed Butterflies');
+    });
+
+    it('accepts an article under a common name that gives the scientific one', async () => {
+      const { fetchJson } = fakeFetch({
+        'summary/Coleoptera': article('Beetle', 'Order of insects', 'Beetles are insects that form the order Coleoptera.'),
+        'inaturalist.org': { results: [] },
+      });
+      const result = await createEnricher({ fetchJson, ...instant })(taxon('c', 'Coleoptera', false, 'order'));
+      expect(result).toMatchObject({ commonName: 'Beetle', summary: expect.stringContaining('Coleoptera') });
+    });
+
+    it('takes the phylum of worms, not the genus of bugs', async () => {
+      const bugs = { name: 'Acanthocephala', rank: 'genus', preferred_common_name: 'Spine-headed Bugs' };
+      const worms = { name: 'Acanthocephala', rank: 'phylum', preferred_common_name: 'Thorny-headed Worms' };
+      const phylum = taxon('a', 'Acanthocephala', false, 'phylum');
+      const ask = (results: unknown[]) =>
+        createEnricher({ ...fakeFetch({ 'inaturalist.org': { results }, '/info': {} }), ...instant })(phylum);
+      expect((await ask([bugs, worms])).commonName).toBe('Thorny-headed Worms');
+      expect((await ask([bugs])).commonName).toBeUndefined();
+    });
+
+    it('does not mind the sources ranking a group differently', async () => {
+      const { fetchJson } = fakeFetch({
+        'inaturalist.org': { results: [{ name: 'Ammonoidea', rank: 'subclass', preferred_common_name: 'Ammonites' }] },
+      });
+      const result = await createEnricher({ fetchJson, ...instant })(taxon('m', 'Ammonoidea', true, 'order'));
+      expect(result.commonName).toBe('Ammonites');
+    });
+
+    it('keeps a plant and an animal of the same name apart', async () => {
+      const gannets = { name: 'Morus', rank: 'genus', iconic_taxon_name: 'Aves', preferred_common_name: 'Gannets' };
+      const mulberries = { name: 'Morus', rank: 'genus', iconic_taxon_name: 'Plantae', preferred_common_name: 'Mulberries' };
+      const ask = (kingdom?: string) =>
+        createEnricher({ ...fakeFetch({ 'inaturalist.org': { results: [gannets, mulberries] } }), ...instant })(
+          taxon('m', 'Morus', false, 'genus'),
+          kingdom,
+        );
+      expect((await ask('Plantae')).commonName).toBe('Mulberries');
+      expect((await ask('Animalia')).commonName).toBe('Gannets');
+      expect(kingdomOf([taxon('e', 'Eukaryota', false, 'domain'), taxon('p', 'Plantae', false, 'kingdom')])).toBe('Plantae');
+    });
   });
 
   it('survives failing sources', async () => {

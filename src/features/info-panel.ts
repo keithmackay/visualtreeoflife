@@ -1,5 +1,5 @@
 // The side panel: what the hovered or selected taxon is, its picture, and its line of descent.
-import { conservationLabel, enrich, iucnCode, type Conservation } from '../data/enrich';
+import { conservationLabel, enrich, iucnCode, kingdomOf, type Conservation } from '../data/enrich';
 import { photoBlock } from '../photo';
 import type { App, TreeNode } from '../types';
 import './info-panel.css';
@@ -112,7 +112,8 @@ export function install(app: App): void {
       source.append(link);
       panel.append(source);
 
-      void enrich(taxon).then((extra) => {
+      const kingdom = kingdomOf(app.model.pathTo(node).map((n) => n.taxon));
+      void enrich(taxon, kingdom).then((extra) => {
         if (shown !== node) return;
         figure.classList.remove('loading');
         summary.classList.remove('loading');

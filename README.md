@@ -10,7 +10,7 @@ My daughter is interested in biology. She turned me onto the [Catalogue of Life]
 ## What it does
 
 - Click a branch to open or close it; the view centres on it. Shift-click keeps the branches beside it open.
-- Drag to pan, scroll or pinch to zoom, **Fit** to see everything that is open.
+- Drag to pan, scroll or pinch to zoom, **Fit** to see everything that is open, **Reset** to close every branch and start again.
 - Hover or select a taxon to see its picture, description and line of descent.
 - Search by scientific or common name. Picking a result closes the tree and opens it to that one; **Enter** (or "Show all") closes the tree and opens a path to every match at once.
 - Extinct taxa (†) are drawn dashed and muted.

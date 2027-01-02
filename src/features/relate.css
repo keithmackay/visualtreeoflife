@@ -383,3 +383,86 @@
   border-color: var(--accent);
   color: var(--accent);
 }
+
+/* The prompt on a phone that says the result is on the Card tab (relate.ts shows it only on a phone). */
+.relate-chip {
+  display: none;
+}
+
+/* Phone: the panel spans the width, fields are big enough not to make iOS zoom in, taps are finger-sized. */
+@media (max-width: 760px) {
+  .relate-panel {
+    top: 8px;
+    left: 8px;
+    width: calc(100% - 16px);
+    max-height: calc(100% - 16px);
+    padding: 10px 12px;
+  }
+
+  .relate-panel input {
+    font-size: 16px;
+    min-height: 44px;
+  }
+
+  .relate-panel button {
+    min-height: 44px;
+    padding: 6px 14px;
+  }
+
+  /* The keyboard takes half the screen: keep the list of matches short enough to see above it. */
+  .relate-hits {
+    max-height: 30dvh;
+  }
+
+  .relate-panel .relate-hits button {
+    min-height: 48px;
+  }
+
+  .relate-panel .relate-use-selected {
+    min-height: 40px;
+  }
+
+  .relate-panel .relate-examples button {
+    min-height: 40px;
+    font-size: 14px;
+    padding: 4px 14px;
+  }
+
+  /* While matches are listed, the examples are not needed and take the room the matches need. */
+  .relate-panel:has(.relate-hits:not([hidden])) :is(.relate-examples-label, .relate-examples) {
+    display: none;
+  }
+
+  .relate-skip {
+    right: 12px;
+    bottom: 12px;
+    min-height: 44px;
+  }
+
+  .relate-chip {
+    display: block;
+    position: absolute;
+    right: 12px;
+    bottom: 12px;
+    min-height: 44px;
+    max-width: calc(100% - 24px);
+    background: var(--accent);
+    border: 1px solid var(--accent);
+    border-radius: var(--radius);
+    color: var(--bg);
+    font-weight: 600;
+    padding: 8px 16px;
+    box-shadow: 0 4px 16px color-mix(in srgb, var(--ink) 25%, transparent);
+    cursor: pointer;
+  }
+
+  /* On the Card tab the result leads, above the taxon's own card. */
+  .relate-card {
+    order: -2;
+  }
+
+  .relate-actions button {
+    min-height: 44px;
+    padding: 6px 14px;
+  }
+}
