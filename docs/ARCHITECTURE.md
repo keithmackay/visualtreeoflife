@@ -7,8 +7,8 @@ A static single-page app: Vite, TypeScript, D3 (SVG), no UI framework. All data 
 | Source | Used for | Notes |
 | --- | --- | --- |
 | Catalogue of Life, via `https://api.checklistbank.org/dataset/3LR` (`3LR` = latest release) | The taxonomy: names, ranks, children, lineage, species counts, extinct flag | CORS open. `GET /tree` (roots), `/tree/{id}/children?offset&limit`, `/tree/{id}` (lineage, self first), `/taxon/{id}`, `/taxon/{id}/info` (vernacular names, distributions), `/nameusage/search?q=`. Tree entries mark extinct taxa with a leading `†` in `labelHtml`; `/taxon/{id}` has `extinct: true`. |
-| Wikipedia REST (`/api/rest_v1/page/summary/{title}`) | Picture, summary | CORS open. |
-| iNaturalist (`https://api.inaturalist.org/v1/taxa?q=`) | Photo with licence, common name, IUCN conservation status | CORS open. |
+| Wikipedia REST (`/api/rest_v1/page/summary/{title}`) | Picture, summary | CORS open. Articles on a namesake are turned down (`enrich.ts`). |
+| iNaturalist (`https://api.inaturalist.org/v1/taxa?q=`) | Photo with licence, common name, IUCN conservation status | CORS open. A namesake of another level or kingdom is skipped. |
 
 `src/data/col.ts` is the only module that knows the Catalogue of Life's URLs. Every answer is cached for the session (`cached`).
 

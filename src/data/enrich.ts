@@ -2,6 +2,9 @@
 // a conservation status. Wikipedia gives the summary, iNaturalist or Wikimedia Commons the licensed photo
 // (only ever one whose licence allows reuse) and iNaturalist the IUCN status; the Catalogue of Life's own
 // vernacular names fill in a common name when neither has one.
+// Wikipedia and iNaturalist are asked by name, and names are shared (Danaus is a butterfly and a king;
+// Acanthocephala a phylum of worms and a genus of bugs), so an answer counts only once it is shown to be
+// about this taxon.
 import type { Taxon } from '../types';
 import { COL_API } from './col';
 
@@ -66,6 +69,71 @@ export function iucnCode(status: Conservation): string {
       .find(([, s]) => s.conservation === status)?.[0]
       .toUpperCase() ?? ''
   );
+}
+
+/** Ranks named with one word at genus level, and those named with two or more. */
+const GENUS_RANKS = new Set(['genus', 'subgenus']);
+const SPECIES_RANKS = new Set(['species', 'subspecies', 'variety', 'subvariety', 'form', 'subform', 'hybrid']);
+const level = (rank: string): string =>
+  GENUS_RANKS.has(rank) ? 'genus' : SPECIES_RANKS.has(rank) ? 'species' : 'group';
+
+/** The kingdom in a lineage, for telling a plant from an animal of the same name. */
+export function kingdomOf(lineage: Taxon[]): string | undefined {
+  return lineage.find((taxon) => taxon.rank === 'kingdom')?.name;
+}
+
+/** The kingdoms iNaturalist and the Catalogue of Life draw alike; its other iconic groups are all animals. */
+const KINGDOMS = new Set(['Animalia', 'Plantae', 'Fungi']);
+const ICONIC_ANIMALS = new Set([
+  'Animalia',
+  'Actinopterygii',
+  'Amphibia',
+  'Arachnida',
+  'Aves',
+  'Insecta',
+  'Mammalia',
+  'Mollusca',
+  'Reptilia',
+]);
+
+/**
+ * Whether iNaturalist's taxon is this one and not a namesake: the same name, a genus for a genus and a
+ * group for a group (the sources rank groups differently, so their exact ranks need not agree), and not
+ * from another kingdom.
+ */
+function isSameTaxon(result: InatTaxon, taxon: Taxon, kingdom: string | undefined): boolean {
+  if (result.name !== taxon.name) return false;
+  if (result.rank && level(result.rank) !== level(taxon.rank)) return false;
+  const iconic = result.iconic_taxon_name;
+  const theirs = iconic && ICONIC_ANIMALS.has(iconic) ? 'Animalia' : iconic;
+  return !(theirs && kingdom && KINGDOMS.has(theirs) && KINGDOMS.has(kingdom) && theirs !== kingdom);
+}
+
+/** Words an article about a group of living things uses and one about a king, a shape or a band does not. */
+const TAXONOMIC =
+  /\b(genus|genera|(sub)?species|(sub)?phylum|phyla|clades?|tax(on|a)|taxonom\w*|(sub|super|infra)(class|order|famil(y|ies))|(micro)?organisms?|(eu|pro)karyot\w*|(in)?vertebrates?)\b/i;
+
+const withoutBrackets = (title: string): string => title.replace(/\s*\(.*\)\s*$/, '');
+
+/** Whether a Wikipedia article is about this taxon. Species names have two words and are not shared. */
+function isArticleOn(page: WikiSummary, taxon: Taxon): boolean {
+  if (page.type === 'disambiguation') return false;
+  if (taxon.name.includes(' ')) return true;
+  const text = `${page.description ?? ''} ${page.extract ?? ''}`;
+  // "Insecta" leads to the article "Insect", which gives the scientific name.
+  if (page.title && withoutBrackets(page.title) !== taxon.name && text.includes(taxon.name)) return true;
+  return TAXONOMIC.test(text);
+}
+
+/** The title in a link to an English Wikipedia article. */
+function wikiTitle(url: string | null | undefined): string | undefined {
+  const match = /^https?:\/\/en\.wikipedia\.org\/wiki\/([^?#]+)/.exec(url ?? '');
+  if (!match) return undefined;
+  try {
+    return decodeURIComponent(match[1]!).replace(/_/g, ' ');
+  } catch {
+    return undefined;
+  }
 }
 
 /** "cc-by-nc" → "CC BY-NC"; "cc0" → "CC0". */
@@ -159,7 +227,8 @@ export interface EnricherOptions {
 }
 
 export interface Enricher {
-  (taxon: Taxon): Promise<Enrichment>;
+  /** The kingdom, when known, keeps out a namesake from another one. */
+  (taxon: Taxon, kingdom?: string): Promise<Enrichment>;
   /** What is already known about the taxon, without asking anyone. */
   known(id: string): Enrichment | undefined;
   /** Calls the listener whenever a taxon's enrichment arrives; returns an unsubscribe. */
@@ -169,9 +238,16 @@ export interface Enricher {
 interface WikiSummary {
   type?: string;
   title?: string;
+  /** Wikidata's few words on the subject: "Genus of butterflies". */
+  description?: string;
   extract?: string;
   thumbnail?: { source?: string };
   content_urls?: { desktop?: { page?: string } };
+}
+
+interface Article {
+  enrichment: Enrichment;
+  thumbnail?: string;
 }
 
 interface InatPhoto {
@@ -185,6 +261,9 @@ interface InatPhoto {
 interface InatTaxon {
   id?: number;
   name?: string;
+  rank?: string;
+  /** The broad group it files the taxon under: "Insecta", "Plantae". */
+  iconic_taxon_name?: string | null;
   preferred_common_name?: string;
   default_photo?: InatPhoto | null;
   taxon_photos?: { photo?: InatPhoto | null }[];
@@ -258,13 +337,14 @@ export function createEnricher(options: EnricherOptions = {}): Enricher {
     return run;
   };
 
-  async function fromWikipedia(taxon: Taxon): Promise<{ enrichment: Enrichment; thumbnail?: string }> {
-    const title = encodeURIComponent(taxon.name.replace(/ /g, '_'));
-    const page = (await fetchJson(`https://en.wikipedia.org/api/rest_v1/page/summary/${title}`)) as WikiSummary;
-    if (page.type === 'disambiguation') return { enrichment: {} };
+  /** The article under this title, or undefined when there is one but it is about something else. */
+  async function fromWikipedia(taxon: Taxon, title = taxon.name): Promise<Article | undefined> {
+    const path = encodeURIComponent(title.replace(/ /g, '_'));
+    const page = (await fetchJson(`https://en.wikipedia.org/api/rest_v1/page/summary/${path}`)) as WikiSummary;
+    if (!isArticleOn(page, taxon)) return undefined;
     return {
       enrichment: {
-        commonName: page.title && page.title !== taxon.name ? page.title : undefined,
+        commonName: page.title && withoutBrackets(page.title) !== taxon.name ? page.title : undefined,
         summary: page.extract,
         url: page.content_urls?.desktop?.page,
       },
@@ -295,12 +375,13 @@ export function createEnricher(options: EnricherOptions = {}): Enricher {
     };
   }
 
-  async function fromInaturalist(taxon: Taxon): Promise<Enrichment> {
-    const url = `https://api.inaturalist.org/v1/taxa?q=${encodeURIComponent(taxon.name)}&per_page=5`;
+  async function fromInaturalist(taxon: Taxon, kingdom: string | undefined): Promise<Enrichment> {
+    // Enough results to reach past a namesake and its species to the taxon itself.
+    const url = `https://api.inaturalist.org/v1/taxa?q=${encodeURIComponent(taxon.name)}&per_page=30`;
     const body = (await politely(() => fetchJson(url))) as {
       results?: InatTaxon[];
     };
-    const match = body.results?.find((result) => result.name === taxon.name);
+    const match = body.results?.find((result) => isSameTaxon(result, taxon, kingdom));
     if (!match) return {};
     const code = match.conservation_status?.status;
     const conservation = conservationFromIucn(code) ?? (match.extinct ? 'extinct' : undefined);
@@ -346,31 +427,37 @@ export function createEnricher(options: EnricherOptions = {}): Enricher {
     };
   }
 
-  async function gather(taxon: Taxon): Promise<Enrichment> {
-    const [wiki, inat, catalogue] = await Promise.all([
-      fromWikipedia(taxon).catch((): { enrichment: Enrichment; thumbnail?: string } => ({
-        enrichment: {},
-      })),
-      fromInaturalist(taxon).catch((): Enrichment => ({})),
+  async function gather(taxon: Taxon, kingdom: string | undefined): Promise<Enrichment> {
+    const [named, inat, catalogue] = await Promise.all([
+      fromWikipedia(taxon).catch((): Article => ({ enrichment: {} })),
+      fromInaturalist(taxon, kingdom).catch((): Enrichment => ({})),
       fromCatalogue(taxon).catch((): { commonName?: string; source?: string } => ({})),
     ]);
+    // The name belongs to another subject's article: try the one iNaturalist links, then "Danaus (genus)".
+    let wiki = named;
+    for (const title of [wikiTitle(inat.url), taxon.rank === 'genus' ? `${taxon.name} (genus)` : undefined]) {
+      if (wiki) break;
+      if (title && title !== taxon.name) wiki = await fromWikipedia(taxon, title).catch(() => undefined);
+    }
+    // Without an article, iNaturalist's link is no use: it leads to one just turned down.
+    const url = wiki ? (wiki.enrichment.url ?? inat.url) : undefined;
     let image = inat.image;
-    if (!image && wiki.thumbnail) image = await fromCommons(wiki.thumbnail).catch(() => undefined);
+    if (!image && wiki?.thumbnail) image = await fromCommons(wiki.thumbnail).catch(() => undefined);
     return {
-      commonName: inat.commonName ?? wiki.enrichment.commonName ?? catalogue.commonName,
-      summary: wiki.enrichment.summary,
+      commonName: inat.commonName ?? wiki?.enrichment.commonName ?? catalogue.commonName,
+      summary: wiki?.enrichment.summary,
       image,
-      url: wiki.enrichment.url ?? inat.url,
+      url,
       classificationSource: catalogue.source,
       conservation: inat.conservation,
       iucn: inat.iucn,
     };
   }
 
-  const enrich = ((taxon: Taxon): Promise<Enrichment> => {
+  const enrich = ((taxon: Taxon, kingdom?: string): Promise<Enrichment> => {
     let answer = answers.get(taxon.id);
     if (!answer) {
-      answer = gather(taxon).then(
+      answer = gather(taxon, kingdom).then(
         (result) => {
           settled.set(taxon.id, result);
           listeners.forEach((listener) => listener(taxon.id, result));

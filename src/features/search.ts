@@ -29,7 +29,7 @@ export function install(app: App): void {
   root.setAttribute('aria-busy', 'false');
   const input = el('input');
   input.type = 'search';
-  input.placeholder = 'Search: tiger, oak, Tyrannosaurus…  ( / )';
+  input.placeholder = 'Search: tiger, oak, octopus…  ( / )';
   input.autocomplete = 'off';
   input.spellcheck = false;
   input.setAttribute('role', 'combobox');

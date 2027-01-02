@@ -1,5 +1,5 @@
 // The result card in the side column: the two taxa with pictures, the sentence, the ladder of ranks, the actions.
-import { enrich, type Enrichment } from '../../data/enrich';
+import { enrich, kingdomOf, type Enrichment } from '../../data/enrich';
 import { photoBlock } from '../../photo';
 import type { Taxon } from '../../types';
 import type { Relation } from './ancestry';
@@ -40,10 +40,11 @@ const rung = (taxon: Taxon | undefined): HTMLTableCellElement => {
 /** What enrichment says about the two taxa and their shared group; never rejects. */
 export async function namesFor(relation: Relation): Promise<{ names: Names; extra: [Enrichment, Enrichment] }> {
   const root = relation.shared.length === 0;
+  const { shared, up, down } = relation;
   const [a, b, common] = await Promise.all([
-    enrich(relation.a),
-    enrich(relation.b),
-    root ? Promise.resolve<Enrichment>({}) : enrich(relation.common),
+    enrich(relation.a, kingdomOf([...shared, ...up])),
+    enrich(relation.b, kingdomOf([...shared, ...down])),
+    root ? Promise.resolve<Enrichment>({}) : enrich(relation.common, kingdomOf(shared)),
   ]);
   return {
     names: {

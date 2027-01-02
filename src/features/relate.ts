@@ -18,7 +18,7 @@ const PAUSE = 1400;
 const EXAMPLES: { label: string; a: string; b: string }[] = [
   { label: 'human and banana', a: 'Homo sapiens', b: 'Musa acuminata' },
   { label: 'whale and hippopotamus', a: 'Balaenoptera musculus', b: 'Hippopotamus amphibius' },
-  { label: 'Tyrannosaurus and chicken', a: 'Tyrannosaurus rex', b: 'Gallus gallus' },
+  { label: 'dodo and pigeon', a: 'Raphus cucullatus', b: 'Columba livia' },
   { label: 'octopus and snail', a: 'Octopus vulgaris', b: 'Helix pomatia' },
   { label: 'mushroom and oak', a: 'Agaricus bisporus', b: 'Quercus robur' },
 ];
@@ -119,9 +119,9 @@ export function install(app: App): void {
   });
 
   const resolve = async (name: string): Promise<Taxon> => {
-    const hits = await search(name);
-    const hit = hits.find((h) => h.taxon.name.toLowerCase() === name.toLowerCase()) ?? hits[0];
-    if (!hit) throw new Error(`No taxon called ${name}`);
+    // Only the exact name will do: the nearest other hit could be anything (a rex sole for Tyrannosaurus rex).
+    const hit = (await search(name)).find((h) => h.taxon.name.toLowerCase() === name.toLowerCase());
+    if (!hit) throw new Error(`The Catalogue of Life lists no ${name}.`);
     return hit.taxon;
   };
   const examples = panel.querySelector('.relate-examples')!;
