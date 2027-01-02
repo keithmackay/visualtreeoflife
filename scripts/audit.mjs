@@ -217,10 +217,14 @@ for (const t of toCheck) {
   }
 }
 const badPaths = paths.filter((p) => !p.ok);
+// A path that was never built proves nothing, so missing coverage fails the check as well.
+const randomDone = toCheck.length - found.length;
+const randomMissing = randomCount - randomDone;
+const coverageGaps = unresolved.length + randomMissing + (paths.length === 0 ? 1 : 0);
 report.checks.paths = {
   checked: paths.length, curated: found.length, random: toCheck.length - found.length,
-  unresolvedNames: unresolved, randomErrors: randoms.filter((r) => r.error), failed: badPaths,
-  ok: badPaths.length === 0, taxa: paths.map((p) => ({ kind: p.kind, id: p.id, name: p.name, depth: p.depth, ok: p.ok })),
+  unresolvedNames: unresolved, randomErrors: randoms.filter((r) => r.error), randomMissing: randomMissing, failed: badPaths,
+  ok: badPaths.length === 0 && coverageGaps === 0, taxa: paths.map((p) => ({ kind: p.kind, id: p.id, name: p.name, depth: p.depth, ok: p.ok })),
 };
 if (!report.checks.paths.ok) fail();
 line(`\n3. Path assembly (${found.length} curated organisms + ${toCheck.length - found.length} random species, seed ${seed})`);
@@ -231,8 +235,10 @@ for (const p of badPaths) {
     line(`        position ${d.index}: site ${d.ours ? `${d.ours.name} ${d.ours.id}` : 'none'} vs catalogue ${d.theirs ? `${d.theirs.name} ${d.theirs.id}` : 'none'}`);
   for (const d of (p.parentProblems ?? []).slice(0, 4)) line(`        ${d.name}: our parent ${d.ourParent}, catalogue parentId ${d.parentId}`);
 }
-if (unresolved.length) line(`   note: ${unresolved.length} curated name(s) not found as an accepted name: ${unresolved.join(', ')}`);
-for (const r of randoms.filter((x) => x.error)) line(`   note: a random walk failed: ${r.error}`);
+if (unresolved.length) line(`   FAIL: ${unresolved.length} curated name(s) not found as an accepted name, so no path was checked: ${unresolved.join(', ')}`);
+for (const r of randoms.filter((x) => x.error)) line(`   FAIL: a random walk failed: ${r.error}`);
+if (randomMissing > 0) line(`   FAIL: only ${randomDone} of ${randomCount} random species were reached`);
+if (paths.length === 0) line('   FAIL: no path was checked at all');
 
 // ---- 4. second opinion: GBIF backbone (report only) ----
 {
