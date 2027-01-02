@@ -84,7 +84,8 @@ export function formatLicense(code: string | null | undefined): string | undefin
  */
 const REUSE_LICENCES = ['cc0', 'cc-by', 'cc-by-sa', 'cc-by-nc', 'cc-by-nc-sa'];
 
-const PUBLIC_DOMAIN = /^(?:pd|pdm|public-domain)(?:-.*)?$/;
+// Only these public-domain wordings (iNaturalist "pd", Commons tags such as "PD-old-100"); anything else is unknown.
+const PUBLIC_DOMAIN = /^(?:pd|pdm|public-domain|pd-old(?:-\d+)?|pd-art|pd-us|pd-usgov|pd-self)$/;
 const CREATIVE_COMMONS = /^(cc0|cc-zero|cc-by(?:-nc)?(?:-sa)?)(?:-(\d(?:\.\d)?))?$/;
 
 export interface UsableLicence {

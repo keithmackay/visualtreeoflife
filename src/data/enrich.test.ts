@@ -435,6 +435,11 @@ describe('usablePhoto', () => {
     'fair use',
     'gpl',
     'cc-by-xx',
+    'pd-unknown',
+    'public-domain-fake',
+    'pd-',
+    'pd-old-abc',
+    'pdx',
   ])('refuses %s', (code) => {
     expect(usablePhoto(code)).toBeUndefined();
   });
