@@ -305,17 +305,21 @@ export function createEnricher(options: EnricherOptions = {}): Enricher {
     const conservation = conservationFromIucn(code) ?? (match.extinct ? 'extinct' : undefined);
     let image = inatImage(match.default_photo);
     if (!image) {
-      // The default photo is refused: take the first usable one of the taxon's others, asking for them if the search had none.
-      let photos = match.taxon_photos;
-      if (!photos && match.id !== undefined) {
+      // The default photo is refused: take the first usable one of the taxon's others; if the search answer's
+      // photos give none, ask the taxon itself before giving up.
+      const firstUsable = (photos: InatTaxon['taxon_photos']): EnrichedImage | undefined => {
+        for (const entry of photos ?? []) {
+          const found = inatImage(entry.photo);
+          if (found) return found;
+        }
+        return undefined;
+      };
+      image = firstUsable(match.taxon_photos);
+      if (!image && match.id !== undefined) {
         const one = (await politely(() => fetchJson(`https://api.inaturalist.org/v1/taxa/${match.id}`))) as {
           results?: InatTaxon[];
         };
-        photos = one.results?.[0]?.taxon_photos;
-      }
-      for (const entry of photos ?? []) {
-        image = inatImage(entry.photo);
-        if (image) break;
+        image = firstUsable(one.results?.[0]?.taxon_photos);
       }
     }
     return {

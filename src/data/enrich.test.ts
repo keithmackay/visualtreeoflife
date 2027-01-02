@@ -190,6 +190,14 @@ describe('enrich', () => {
       expect(urls.some((u) => u.endsWith('/v1/taxa/9'))).toBe(true);
     });
 
+    it('asks the taxon when the search answer photos are empty or all refused', async () => {
+      const detail = { '/v1/taxa/9': { results: [{ taxon_photos: [{ photo: photo(6, 'cc-by') }] }] } };
+      for (const taxon_photos of [[], [{ photo: photo(2, null) }]]) {
+        const { result } = await run({ default_photo: photo(1, null), taxon_photos }, detail);
+        expect(result.image?.url).toBe('https://inat/6.jpg');
+      }
+    });
+
     it('shows no picture when no photo is licensed', async () => {
       const { result } = await run({
         default_photo: photo(1, null),
