@@ -19,6 +19,8 @@ interface Dataset {
   issued?: string;
   version?: string;
   description?: string;
+  /** Present in the dataset record only if ChecklistBank holds one; shown as it is given. */
+  license?: string;
 }
 
 const defaultDeps: SourcesDeps = {
@@ -45,14 +47,20 @@ function link(text: string, href: string): HTMLAnchorElement {
   return a;
 }
 
-/** A list of sources: each name links to its page, then its licence, linked where there is a licence page. */
+/**
+ * A list of sources: each name links to its page. The licence follows after a dot when it is confirmed;
+ * an unconfirmed licence is left out rather than guessed.
+ */
 function sourceList(sources: Source[]): HTMLUListElement {
   const list = el('ul', 'about-list');
   for (const source of sources) {
     const item = el('li');
-    item.append(link(source.name, source.url), ' · ');
-    if (source.licenceUrl) item.append(link(source.licence, source.licenceUrl));
-    else item.append(source.licence);
+    item.append(link(source.name, source.url));
+    if (source.licence !== null) {
+      item.append(' · ');
+      if (source.licenceUrl) item.append(link(source.licence, source.licenceUrl));
+      else item.append(source.licence);
+    }
     list.append(item);
   }
   return list;
@@ -65,12 +73,21 @@ function section(heading: string, ...content: Node[]): HTMLElement {
   return element;
 }
 
+/** The sentences of a description, split only where a sentence ends and a capital or digit starts the next, so "1.9 million" stays whole. */
+function sentencesOf(description: string): string[] {
+  return description.split(/(?<=[.!?])\s+(?=[A-Z0-9])/).map((s) => s.trim());
+}
+
 /** The sentences of the dataset description that say how complete the classification is, quoted as they are. */
 export function coverageSentences(description: string): string {
-  // Split only where a sentence ends and a capital or digit starts the next, so "1.9 million" stays whole.
-  const sentences = description.split(/(?<=[.!?])\s+(?=[A-Z0-9])/).map((s) => s.trim());
+  const sentences = sentencesOf(description);
   const about = sentences.filter((s) => /%|estimat|cover|complete|includ/i.test(s));
   return (about.length > 0 ? about : sentences).join(' ');
+}
+
+/** The sentences of the dataset description that mention fossil groups, quoted as they are; empty if it says nothing about them. */
+export function fossilSentences(description: string): string {
+  return sentencesOf(description).filter((s) => /fossil/i.test(s)).join(' ');
 }
 
 /** Keeps Tab and Shift+Tab inside the dialog. */
@@ -107,17 +124,18 @@ export function buildSourcesDialog(deps: SourcesDeps = defaultDeps): HTMLDialogE
   const cite = el('p', 'about-cite');
   const citeNote = el('p', 'about-cite-note');
 
-  const licence = el('p', undefined, `${CATALOGUE.name} is licensed under `);
-  licence.append(link(CATALOGUE.licence, CATALOGUE.licenceUrl!), '.');
+  // Filled in from the dataset record; the licence is never written here from memory.
+  const licence = el('p', 'about-licence', 'Licence: reading it from the Catalogue of Life…');
+  const fossils = el('div', 'about-fossils');
   const classification = section(
     'The classification',
     el('p', undefined, 'The Catalogue of Life is a global checklist of known species, arranged into one classification by rank. The tree shows that classification.'),
     licence,
     release,
     snapshotLine,
-    el('p', undefined, 'It is a classification by rank, not a complete list. The Catalogue of Life’s own description of its coverage, from the dataset it publishes:'),
+    el('p', undefined, 'It is a classification by rank, not a complete list. The Catalogue of Life’s own description of its coverage, quoted from the dataset:'),
     coverage,
-    el('p', undefined, 'Fossil groups are only partly covered.'),
+    fossils,
   );
 
   const citing = section(
@@ -163,7 +181,7 @@ export function buildSourcesDialog(deps: SourcesDeps = defaultDeps): HTMLDialogE
     'Built with',
     el('p', undefined, 'Libraries:'),
     sourceList(LIBRARIES),
-    el('p', undefined, 'Web fonts, as each look loads them:'),
+    el('p', undefined, 'Web fonts, as each look loads them. Their licences are not yet recorded here; each family’s page on Google Fonts gives them.'),
     sourceList(FONTS),
     el('p', undefined, 'Data services, each with its own terms of use:'),
     services,
@@ -191,7 +209,12 @@ export function buildSourcesDialog(deps: SourcesDeps = defaultDeps): HTMLDialogE
     deps.loadSnapshot().catch(() => undefined),
   ]).then(([dataset, snapshot]) => {
     if (dataset) {
-      const label = [dataset.title ?? CATALOGUE.name, dataset.version, dataset.issued && `issued ${dataset.issued}`]
+      const label = [
+        `${dataset.title ?? CATALOGUE.name}${dataset.alias ? ` (${dataset.alias})` : ''}`,
+        dataset.key !== undefined && `key ${dataset.key}`,
+        dataset.version && `version ${dataset.version}`,
+        dataset.issued && `issued ${dataset.issued}`,
+      ]
         .filter(Boolean)
         .join(', ');
       release.replaceChildren(`Release in use: ${label}.`);
@@ -199,7 +222,16 @@ export function buildSourcesDialog(deps: SourcesDeps = defaultDeps): HTMLDialogE
         const doi = `https://doi.org/${dataset.doi}`;
         release.append(' DOI: ', link(doi, doi), '.');
       }
-      if (dataset.description) coverage.append(el('blockquote', undefined, coverageSentences(dataset.description)));
+      if (dataset.license) {
+        licence.textContent = `Licence: ${dataset.license}, as the dataset record states it.`;
+      } else {
+        licence.replaceChildren('The licence is stated on the ', link('Catalogue of Life’s usage page', CATALOGUE.colUsageUrl), '.');
+      }
+      if (dataset.description) {
+        coverage.append(el('blockquote', undefined, coverageSentences(dataset.description)));
+        const fossil = fossilSentences(dataset.description);
+        if (fossil) fossils.append(el('p', undefined, 'On fossil groups, the same description says:'), el('blockquote', undefined, fossil));
+      }
       cite.textContent = `${label}. ${dataset.doi ? `https://doi.org/${dataset.doi}` : ''}`.trim();
       citeNote.append('Check this against the official wording at ', link(CATALOGUE.colUsageUrl, CATALOGUE.colUsageUrl), '.');
     } else {

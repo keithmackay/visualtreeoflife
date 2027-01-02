@@ -81,9 +81,8 @@ describe('sources dialog', () => {
 
     const doi = dialog.querySelector<HTMLAnchorElement>('a[href="https://doi.org/10.48580/example"]');
     expect(doi).not.toBeNull();
-    expect(dialog.textContent).toContain('Catalogue of Life');
-    expect(dialog.textContent).toContain('2027-01-01');
-    expect(dialog.textContent).toContain('317052');
+    expect(dialog.textContent).toContain('Catalogue of Life (COL), key 317052, version 2027-01, issued 2027-01-01');
+    expect(dialog.textContent).toContain('The top of the tree was saved from release 317052, taken 2027-01-01.');
     expect(dialog.textContent).not.toContain('saved from an earlier release');
   });
 
@@ -104,8 +103,41 @@ describe('sources dialog', () => {
 
     const quote = dialog.querySelector('blockquote');
     expect(quote?.textContent).toContain('Covers about 1.9 million species.');
-    expect(dialog.textContent).toContain('Fossil groups are only partly covered');
+    expect(dialog.textContent).toContain('On fossil groups, the same description says:');
+    expect(dialog.querySelectorAll('blockquote')[1]?.textContent).toBe('Fossil groups are only partly included.');
   });
+
+  it('quotes no statement about fossil groups that the description does not make', async () => {
+    dialog = buildSourcesDialog(
+      deps({ fetchJson: vi.fn(async () => ({ ...DATASET, description: 'Covers about 1.9 million species.' })) }),
+    );
+    document.body.append(dialog);
+    await settle();
+
+    expect(dialog.textContent).not.toContain('fossil');
+  });
+
+  it('shows the licence the dataset record states, and otherwise links the usage page', async () => {
+    dialog = buildSourcesDialog(deps({ fetchJson: vi.fn(async () => ({ ...DATASET, license: 'Example licence' })) }));
+    document.body.append(dialog);
+    await settle();
+    expect(dialog.querySelector('.about-licence')?.textContent).toContain('Licence: Example licence');
+
+    const bare = buildSourcesDialog(deps());
+    document.body.append(bare);
+    await settle();
+    expect(bare.querySelector('.about-licence')?.textContent).toContain('usage page');
+    expect(bare.querySelector('.about-licence a')?.getAttribute('href')).toBe(CATALOGUE.colUsageUrl);
+    bare.remove();
+  });
+
+  it('states no font licence', async () => {
+    dialog = buildSourcesDialog(deps());
+    document.body.append(dialog);
+    await settle();
+    expect(dialog.textContent).not.toMatch(/Open Font License|SIL/);
+  });
+
 
   it('builds the citation from the dataset metadata and links the official wording', async () => {
     dialog = buildSourcesDialog(deps());

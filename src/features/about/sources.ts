@@ -6,16 +6,22 @@ export interface Source {
   name: string;
   /** The page that describes the source. */
   url: string;
-  /** How it may be used, in a few words. */
-  licence: string;
+  /**
+   * How it may be used, in a few words. `null` when it has not been confirmed against the live source:
+   * the dialog then shows no licence claim, and docs/SOURCES.md lists it under 'To confirm'.
+   */
+  licence: string | null;
   licenceUrl?: string;
 }
 
+/**
+ * The licence is not written here: the dialog shows the one the dataset record states, and otherwise links to the usage page.
+ */
 export const CATALOGUE: Source & { apiUrl: string; colUsageUrl: string } = {
   name: 'Catalogue of Life',
   url: 'https://www.catalogueoflife.org',
-  licence: 'CC BY 4.0',
-  licenceUrl: 'https://creativecommons.org/licenses/by/4.0/',
+  licence: null,
+  licenceUrl: 'https://www.catalogueoflife.org/about/colusage',
   apiUrl: 'https://api.checklistbank.org/dataset/3LR',
   colUsageUrl: 'https://www.catalogueoflife.org/about/colusage',
 };
@@ -71,7 +77,10 @@ export const LIBRARIES: Source[] = [
   },
 ];
 
-/** Web fonts loaded by the skins in src/themes/*.css. The licence is on each family's Google Fonts page. */
+/**
+ * Web fonts loaded by the skins in src/themes/*.css. Each family's licence is to be confirmed on its Google Fonts page;
+ * until then no licence is stated for them.
+ */
 export const FONTS: Source[] = [
   'Cinzel',
   'Alegreya',
@@ -85,7 +94,7 @@ export const FONTS: Source[] = [
   'IM Fell English SC',
 ].map((name) => {
   const url = `https://fonts.google.com/specimen/${name.replace(/ /g, '+')}`;
-  return { name, url, licence: 'Google Fonts: licence on the family page', licenceUrl: url };
+  return { name, url, licence: null, licenceUrl: url };
 });
 
 /** Every source the dialog lists. */

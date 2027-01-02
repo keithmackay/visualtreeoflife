@@ -35,10 +35,19 @@ describe('sources data', () => {
     expect(ALL_SOURCES.length).toBeGreaterThan(0);
     for (const source of ALL_SOURCES) {
       expect(source.name, source.url).not.toBe('');
-      expect(source.licence, source.name).not.toBe('');
       expect(source.url, source.name).toMatch(/^https:\/\//);
       if (source.licenceUrl) expect(source.licenceUrl, source.name).toMatch(/^https:\/\//);
+      if (source.licence === null) {
+        // Not yet confirmed against the live source: listed under 'To confirm' in docs/SOURCES.md.
+        expect([CATALOGUE.name, ...FONTS.map((f) => f.name)], source.name).toContain(source.name);
+      } else {
+        expect(source.licence, source.name).not.toBe('');
+      }
     }
+  });
+
+  it('asserts no font licence, since none has been confirmed against its page', () => {
+    for (const font of FONTS) expect(font.licence).toBeNull();
   });
 
   it('lists every web font the themes load, and only those', () => {
@@ -51,11 +60,11 @@ describe('sources data', () => {
     }
   });
 
-  it('points to the Catalogue of Life dataset API, its licence and its official citation guidance', () => {
+  it('points to the Catalogue of Life dataset API and its official citation guidance, and states no licence from memory', () => {
     expect(CATALOGUE.apiUrl).toBe('https://api.checklistbank.org/dataset/3LR');
-    expect(CATALOGUE.licence).toBe('CC BY 4.0');
-    expect(CATALOGUE.licenceUrl).toBe('https://creativecommons.org/licenses/by/4.0/');
     expect(CATALOGUE.colUsageUrl).toBe('https://www.catalogueoflife.org/about/colusage');
+    expect(CATALOGUE.licence).toBeNull();
+    expect(CATALOGUE.licenceUrl).toBe(CATALOGUE.colUsageUrl);
   });
 
   it('covers descriptions, pictures, statuses and libraries', () => {
