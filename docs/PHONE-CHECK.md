@@ -33,6 +33,6 @@ Tours caption: 560 px wide, centred, as before. Relate: the result card appears 
 ## Could not fix, or not verified
 
 - **The on-screen keyboard.** Headless Chromium does not open one, so "the results stay usable above the keyboard" is by reasoning (short list, field scrolled to the top of the panel, examples hidden), not seen. Worth a try on a real phone.
-- **The end of a journey is a whole-tree overview.** The route is wide and a phone is tall, so the final fit is small (labels are unreadable until the visitor zooms). `view.fit()` is in `src/tree/view.ts`, which this task could not change; pinch to zoom works.
+- **The end of a journey is not the whole route on a phone.** It rests on the shared group at zoom 0.82 (names readable), so the two ends may be off screen until the visitor pans; desktop still fits the whole route.
 - **`phone.ts` keeps its own tab dot.** The new button adds `has-news` to the Card tab directly; `phone.ts` clears it when the tab is opened. A shared event would be tidier.
 - **`anchorX` duplicates the rule in `TreeView.centerOn`** for where a taxon sits across the stage; if that rule changes, change it there too (the test pins the current values).

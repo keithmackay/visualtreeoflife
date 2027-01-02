@@ -343,10 +343,20 @@ describe('relate feature on a phone', () => {
     expect(label.getAttribute('text-anchor')).toBe('start');
   });
 
+  it('ends on the shared group at a readable zoom instead of fitting the whole route', async () => {
+    const { app } = await startOnPhone('#relate=whale,hippo');
+    expect(app.view.fit).not.toHaveBeenCalled();
+    expect(app.view.centerOn).toHaveBeenLastCalledWith(
+      expect.objectContaining({ taxon: expect.objectContaining({ id: 'artiodactyla' }) }),
+      { scale: 0.82 },
+    );
+  });
+
   it('shows no prompt on a wide screen', async () => {
     const app = await start('#relate=whale,hippo');
     expect(app.ui.side.querySelector('.relate-card')).not.toBeNull();
     expect(app.ui.overlay.querySelector('.relate-chip')).toBeNull();
     expect(app.svg.querySelector('.relate-label')?.getAttribute('text-anchor')).toBe('middle');
+    expect(app.view.fit).toHaveBeenCalled();
   });
 });

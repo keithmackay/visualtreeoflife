@@ -16,6 +16,9 @@ import { pauseLabel } from './relate/story';
 /** How long the route rests at the shared group. */
 const PAUSE = 1400;
 
+/** The zoom the finished journey rests at on a phone: names stay readable (the tree starts there too). */
+const PHONE_END_SCALE = 0.82;
+
 const EXAMPLES: { label: string; a: string; b: string }[] = [
   { label: 'human and banana', a: 'Homo sapiens', b: 'Musa acuminata' },
   { label: 'whale and hippopotamus', a: 'Balaenoptera musculus', b: 'Hippopotamus amphibius' },
@@ -332,7 +335,11 @@ export function install(app: App): void {
     drawEdges();
     drawCommon(false);
     showCard(journey.relation);
-    view.fit();
+    const common = model.get(journey.relation.common.id);
+    // A whole route is wide and a phone is tall: fitting it makes every name unreadable. Rest on the shared
+    // group at the size the tree starts at on a phone, and leave the rest to a pan.
+    if (isPhone() && common) view.centerOn(common, { scale: PHONE_END_SCALE });
+    else view.fit();
   }
 
   /** Sets the pair in the hash (null removes it), keeping the tree's own `t=<id>`. */
